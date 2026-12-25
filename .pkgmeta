@@ -1,0 +1,9 @@
+package-as: QuietBoard
+
+ignore:
+  - .github
+  - .gitignore
+  - .pkgmeta
+  - LICENSE
+  - README.md
+  - Tools

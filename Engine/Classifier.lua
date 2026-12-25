@@ -1,0 +1,593 @@
+local _, QB = ...
+
+local Classifier = {}
+QB.Classifier = Classifier
+
+local math_exp   = math.exp
+local math_sqrt  = math.sqrt
+local math_max   = math.max
+local math_min   = math.min
+local string_find  = string.find
+local string_lower = string.lower
+local table_insert = table.insert
+local table_sort   = table.sort
+
+local function Sigmoid(x)
+    if x >= 15 then return 0.9999997 end
+    if x <= -15 then return 0.0000003 end
+    return 1.0 / (1.0 + math_exp(-x))
+end
+
+---------------------------------------------------------------------------
+-- 24-dim Semantic Embedding Helpers
+---------------------------------------------------------------------------
+
+local function ComputeUnitVector(tokens, extraKeys)
+    local Model = QB.SemanticModel
+    local dim = Model.dim
+    local vectors = Model.vectors
+    local vec = {}
+    for d = 1, dim do vec[d] = 0 end
+
+    local hits = 0
+    for i = 1, #tokens do
+        local tv = vectors[tokens[i]]
+        if tv then
+            hits = hits + 1
+            for d = 1, dim do
+                vec[d] = vec[d] + tv[d]
+            end
+        end
+    end
+
+    if extraKeys then
+        for i = 1, #extraKeys do
+            local tv = vectors[extraKeys[i]]
+            if tv then
+                hits = hits + 1
+                for d = 1, dim do
+                    vec[d] = vec[d] + tv[d]
+                end
+            end
+        end
+    end
+
+    if hits == 0 then
+        return vec, 0
+    end
+
+    local normSq = 0
+    for d = 1, dim do
+        normSq = normSq + vec[d] * vec[d]
+    end
+    if normSq <= 0 then
+        return vec, 0
+    end
+    local inv = 1.0 / math_sqrt(normSq)
+    for d = 1, dim do
+        vec[d] = vec[d] * inv
+    end
+    return vec, hits
+end
+
+function Classifier.CosineSimilarity(vecA, vecB)
+    if not vecA or not vecB then return 0 end
+    local dim = QB.SemanticModel.dim
+    local dot, nA, nB = 0, 0, 0
+    for d = 1, dim do
+        local a = vecA[d] or 0
+        local b = vecB[d] or 0
+        dot = dot + a * b
+        nA = nA + a * a
+        nB = nB + b * b
+    end
+    if nA <= 0 or nB <= 0 then return 0 end
+    return dot / math_sqrt(nA * nB)
+end
+
+-- Fast dot when vecA is already unit-normalized and proto is raw quantized
+local function UnitProtoCosine(unitVec, proto)
+    if not unitVec or not proto then return 0 end
+    local dim = QB.SemanticModel.dim
+    local dot, nP = 0, 0
+    for d = 1, dim do
+        local p = proto[d] or 0
+        dot = dot + (unitVec[d] or 0) * p
+        nP = nP + p * p
+    end
+    if nP <= 0 then return 0 end
+    return dot / math_sqrt(nP)
+end
+
+---------------------------------------------------------------------------
+-- Instance Anchor Detection (Forever Raids + Forever & Classic Dungeons)
+---------------------------------------------------------------------------
+
+local function MatchPhrase(lower, phrase)
+    return string_find(lower, "%f[%w]" .. phrase .. "%f[%W]") ~= nil
+end
+
+local function HasRaidGroupContext(analysis)
+    if analysis.isLFM or #analysis.lootRules > 0 then return true end
+    local l = analysis.lower
+    if string_find(l, "%f[%w]raid%f[%W]") or string_find(l, "%f[%w]tank%f[%W]")
+        or string_find(l, "%f[%w]heal") or string_find(l, "%f[%w]dps%f[%W]")
+        or string_find(l, "%f[%w]pug%f[%W]") or string_find(l, "%f[%w]fresh%f[%W]")
+        or string_find(l, "%f[%w]spot%f[%W]") or string_find(l, "%f[%w]attuned%f[%W]") then
+        return true
+    end
+    return false
+end
+
+local function DetectRaids(analysis)
+    local lower = analysis.lower
+    local hasCtx = HasRaidGroupContext(analysis)
+    local found = {}
+    for _, raid in ipairs(QB.Data.RAIDS) do
+        local hit = false
+        for _, alias in ipairs(raid.aliases) do
+            if MatchPhrase(lower, alias) then
+                -- Guard against "Onyxia head dropping" world buff calls
+                if raid.id == "onyxia" and (string_find(lower, "%f[%w]head%f[%W]") or string_find(lower, "%f[%w]drop")) and not analysis.isLFM then
+                    hit = false
+                else
+                    hit = true
+                end
+                break
+            end
+        end
+        if not hit and hasCtx and raid.contextAliases then
+            for _, alias in ipairs(raid.contextAliases) do
+                if MatchPhrase(lower, alias) then
+                    hit = true
+                    break
+                end
+            end
+        end
+        if hit then
+            table_insert(found, raid.id)
+        end
+    end
+    return found
+end
+
+local function DetectDungeons(analysis)
+    local lower = analysis.lower
+    local hasCtx = HasRaidGroupContext(analysis) or analysis.hasGold
+        or (string_find(lower, "%f[%w]run%f[%W]") ~= nil)
+        or (string_find(lower, "%f[%w]runs%f[%W]") ~= nil)
+        or (string_find(lower, "%f[%w]boost%f[%W]") ~= nil)
+        or (string_find(lower, "%f[%w]quest%f[%W]") ~= nil)
+    local found = {}
+    for _, dng in ipairs(QB.Data.DUNGEONS) do
+        local hit = false
+        for _, alias in ipairs(dng.aliases) do
+            if MatchPhrase(lower, alias) then
+                hit = true
+                break
+            end
+        end
+        if not hit and hasCtx and dng.contextAliases then
+            for _, alias in ipairs(dng.contextAliases) do
+                if MatchPhrase(lower, alias) then
+                    -- Guard "dm" when clearly talking about summon to Dire Maul vs Deadmines
+                    if alias == "dm" and (string_find(lower, "summ") or string_find(lower, "tribute")) then
+                        hit = false
+                    else
+                        hit = true
+                    end
+                    break
+                end
+            end
+        end
+        if hit then
+            table_insert(found, dng.id)
+        end
+    end
+    return found
+end
+
+---------------------------------------------------------------------------
+-- Sub-tag Extractors (Roles, Service Roles, Summon/Portal, Guild Vibe, Buffs)
+---------------------------------------------------------------------------
+
+local function ExtractRoles(lower)
+    local roles = {}
+    if string_find(lower, "%f[%w]tanks?%f[%W]") or string_find(lower, "%f[%w]tanking%f[%W]")
+        or string_find(lower, "%f[%w]prot%f[%W]") or string_find(lower, "%f[%w]mt%f[%W]") or string_find(lower, "%f[%w]ot%f[%W]") then
+        roles.tank = true
+    end
+    if string_find(lower, "%f[%w]heals?%f[%W]") or string_find(lower, "%f[%w]healers?%f[%W]")
+        or string_find(lower, "%f[%w]healing%f[%W]") or string_find(lower, "%f[%w]resto%f[%W]")
+        or string_find(lower, "%f[%w]holy%f[%W]") or string_find(lower, "%f[%w]disc%f[%W]") then
+        roles.heal = true
+    end
+    if string_find(lower, "%f[%w]dps%f[%W]") or string_find(lower, "%f[%w]ranged%f[%W]") or string_find(lower, "%f[%w]melee%f[%W]") then
+        roles.dps = true
+    end
+    return roles
+end
+
+local function ExtractGuildVibe(lower)
+    local vibes = {}
+    if string_find(lower, "%f[%w]casual%f[%W]") or string_find(lower, "%f[%w]social%f[%W]")
+        or string_find(lower, "%f[%w]leveling%f[%W]") or string_find(lower, "%f[%w]friendly%f[%W]")
+        or string_find(lower, "%f[%w]chill%f[%W]") then
+        vibes.casual = true
+    end
+    if string_find(lower, "semi[%s%-]?hc") or string_find(lower, "semi[%s%-]?hardcore") then
+        vibes.semihc = true
+    elseif string_find(lower, "%f[%w]hardcore%f[%W]") or string_find(lower, "%f[%w]hc%f[%W]") or string_find(lower, "%f[%w]speedrun") then
+        vibes.hardcore = true
+    end
+    if string_find(lower, "%f[%w]pvp%f[%W]") or string_find(lower, "%f[%w]premade") or string_find(lower, "%f[%w]bg%f[%W]") then
+        vibes.pvp = true
+    end
+    return vibes
+end
+
+local function ExtractSummonSub(lower, senderClass)
+    local isSummon = string_find(lower, "summ") ~= nil or string_find(lower, "%f[%w]taxi%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]clickers?%f[%W]") ~= nil or string_find(lower, "%f[%w]wuber%f[%W]") ~= nil
+    local isPortal = string_find(lower, "%f[%w]ports?%f[%W]") ~= nil or string_find(lower, "%f[%w]portals?%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]water%f[%W]") ~= nil or string_find(lower, "%f[%w]food%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]teleport%f[%W]") ~= nil
+    if not isSummon and not isPortal then
+        if senderClass == "WARLOCK" then isSummon = true
+        elseif senderClass == "MAGE" then isPortal = true end
+    end
+    return isSummon, isPortal
+end
+
+local function ExtractBuffSub(lower)
+    local isLayer = string_find(lower, "%f[%w]layers?%f[%W]") ~= nil
+    local isWBuff = string_find(lower, "%f[%w]wbuffs?%f[%W]") ~= nil
+        or string_find(lower, "world%s+buff") ~= nil
+        or string_find(lower, "%f[%w]head%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]rend%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]wcb%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]songflower%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]dmf%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]darkmoon%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]dropping%f[%W]") ~= nil
+    return isWBuff, isLayer
+end
+
+---------------------------------------------------------------------------
+-- Core Hybrid Semantic Classification
+---------------------------------------------------------------------------
+
+local function CollectFeatureSet(analysis, raidsFound, dungeonsFound)
+    local feats = {}
+    local list = {}
+    local function add(f)
+        if f and not feats[f] then
+            feats[f] = true
+            table_insert(list, f)
+        end
+    end
+
+    for i = 1, #analysis.tokens do add(analysis.tokens[i]) end
+    for i = 1, #analysis.bigrams do add(analysis.bigrams[i]) end
+    for i = 1, #analysis.charGrams do add(analysis.charGrams[i]) end
+    for k in pairs(analysis.structFeats) do add(k) end
+    if #raidsFound > 0 then add("__raid_anchor") end
+    if #dungeonsFound > 0 then add("__dungeon_anchor") end
+
+    return feats, list
+end
+
+local function ScoreIntent(featList)
+    local intentWeights = QB.SemanticModel.intentWeights
+    local bestIntent, bestScore = "GENERAL", 0.5
+    local scores = {}
+    for intent, wmap in pairs(intentWeights) do
+        local s = 0
+        for i = 1, #featList do
+            local w = wmap[featList[i]]
+            if w then s = s + w end
+        end
+        scores[intent] = s
+        if s > bestScore then
+            bestScore = s
+            bestIntent = intent
+        end
+    end
+    return bestIntent, scores
+end
+
+function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass)
+    local analysis = QB.Normalize.Analyze(rawText, sender, channelBase, guid, overrideClass)
+    local raidsFound = DetectRaids(analysis)
+    local dungeonsFound = DetectDungeons(analysis)
+    local featSet, featList = CollectFeatureSet(analysis, raidsFound, dungeonsFound)
+
+    local unitVec, vecHits = ComputeUnitVector(analysis.tokens)
+    local Model = QB.SemanticModel
+    local userWeights = (QB.db and QB.db.userWeights) or {}
+
+    local scores = {}
+    local logits = {}
+    local matched = {}
+    local matchedList = {}
+    local reasonsByCat = {}
+    local primaryCat = "other"
+    local primaryScore = 0
+    local primaryLogit = -1e9
+
+    for _, catId in ipairs(QB.Data.SCORABLE_CATEGORIES) do
+        local wmap = Model.weights[catId] or {}
+        local umap = userWeights[catId]
+        local z = Model.biases[catId] or -2.2
+        local contribs = {}
+
+        for i = 1, #featList do
+            local f = featList[i]
+            local w = wmap[f] or 0
+            local uw = (umap and umap[f]) or 0
+            local totalW = w + uw
+            if totalW ~= 0 then
+                z = z + totalW
+                table_insert(contribs, { feat = f, weight = totalW })
+            end
+        end
+
+        local cos = 0
+        if vecHits > 0 and Model.prototypes[catId] then
+            cos = UnitProtoCosine(unitVec, Model.prototypes[catId])
+            local alpha = Model.alpha[catId] or 1.5
+            local boost = alpha * cos
+            if boost ~= 0 then
+                z = z + boost
+                if cos >= 0.25 then
+                    table_insert(contribs, { feat = string.format("vec_sim(%.2f)", cos), weight = boost })
+                end
+            end
+        end
+
+        local prob = Sigmoid(z)
+        scores[catId] = prob
+        logits[catId] = z
+
+        -- Sort top 5 contributing signals for explainability ("Why Matched?")
+        table_sort(contribs, function(a, b) return math.abs(a.weight) > math.abs(b.weight) end)
+        local topReasons = {}
+        for i = 1, math_min(5, #contribs) do
+            topReasons[i] = contribs[i]
+        end
+        reasonsByCat[catId] = topReasons
+
+        local thresh = Model.thresholds[catId] or 0.52
+        if prob >= thresh then
+            matched[catId] = prob
+            table_insert(matchedList, catId)
+            if z > primaryLogit then
+                primaryLogit = z
+                primaryScore = prob
+                primaryCat = catId
+            end
+        end
+    end
+
+    local intent = ScoreIntent(featList)
+
+    -- Disambiguate Guild Recruitment ads that name-drop raids/dungeons so they stay in Guilds
+    if matched.guilds and scores.guilds >= 0.80 and intent == "RECRUIT" and not analysis.isLFM then
+        matched.raids = nil
+        matched.dungeons = nil
+        for i = #matchedList, 1, -1 do
+            if matchedList[i] == "raids" or matchedList[i] == "dungeons" then
+                table.remove(matchedList, i)
+            end
+        end
+        if primaryCat == "raids" or primaryCat == "dungeons" then
+            primaryCat = "guilds"
+            primaryScore = scores.guilds
+            primaryLogit = logits.guilds or 0
+        end
+    end
+
+    -- Safety disambiguation: if Services matched strongly alongside Dungeons/Raids,
+    -- make sure pure unpaid LFM isn't mislabeled as paid service
+    if matched.services and analysis.isLFM and not analysis.hasGold
+        and not string_find(analysis.lower, "hire")
+        and not string_find(analysis.lower, "paying")
+        and not string_find(analysis.lower, "tipping")
+        and not string_find(analysis.lower, "service")
+        and not string_find(analysis.lower, "lfw")
+        and not string_find(analysis.lower, "wtb")
+        and not string_find(analysis.lower, "wts") then
+        matched.services = nil
+        for i = #matchedList, 1, -1 do
+            if matchedList[i] == "services" then table.remove(matchedList, i) end
+        end
+        if primaryCat == "services" then
+            primaryCat = "other"
+            primaryScore = 0
+            primaryLogit = -1e9
+            for cid, p in pairs(matched) do
+                local lz = logits[cid] or 0
+                if lz > primaryLogit then
+                    primaryLogit = lz
+                    primaryScore = p
+                    primaryCat = cid
+                end
+            end
+        end
+    end
+
+    if #matchedList == 0 then
+        matched.other = 1.0
+        table_insert(matchedList, "other")
+        primaryCat = "other"
+        primaryScore = 0.5
+    end
+    local roles = ExtractRoles(analysis.lower)
+    local guildVibes = ExtractGuildVibe(analysis.lower)
+    local isSummon, isPortal = ExtractSummonSub(analysis.lower, analysis.senderClass)
+    local isWBuff, isLayer = ExtractBuffSub(analysis.lower)
+
+    -- Compute dungeon level span for "Near My Level" filter
+    local minLvl, maxLvl = nil, nil
+    for _, dId in ipairs(dungeonsFound) do
+        local d = QB.Data.DUNGEON_BY_ID[dId]
+        if d then
+            minLvl = minLvl and math_min(minLvl, d.minLvl) or d.minLvl
+            maxLvl = maxLvl and math_max(maxLvl, d.maxLvl) or d.maxLvl
+        end
+    end
+
+    -- Check HR loot rule presence
+    local hasHR = false
+    for _, lr in ipairs(analysis.lootRules) do
+        if lr.key == "hr" then hasHR = true; break end
+    end
+
+    return {
+        analysis = analysis,
+        vector = unitVec,
+        vectorHits = vecHits,
+        featList = featList,
+        scores = scores,
+        matched = matched,
+        matchedList = matchedList,
+        primary = primaryCat,
+        confidence = primaryScore,
+        reasons = reasonsByCat[primaryCat] or {},
+        reasonsByCat = reasonsByCat,
+        intent = intent,
+        raids = raidsFound,
+        dungeons = dungeonsFound,
+        minLvl = minLvl,
+        maxLvl = maxLvl,
+        roles = roles,
+        guildVibes = guildVibes,
+        isSummon = isSummon,
+        isPortal = isPortal,
+        isWBuff = isWBuff,
+        isLayer = isLayer,
+        hasHR = hasHR,
+        isPaidService = matched.services ~= nil,
+    }
+end
+
+---------------------------------------------------------------------------
+-- Online Local User Feedback Learning (SavedVariables)
+---------------------------------------------------------------------------
+
+local LEARN_RATE = 0.40
+local WEIGHT_CLAMP = 3.0
+
+local function Clamp(v, lo, hi)
+    if v < lo then return lo end
+    if v > hi then return hi end
+    return v
+end
+
+function Classifier.ApplyFeedback(entry, targetCatId)
+    if not entry or not entry.result or not QB.db then return end
+    QB.db.userWeights = QB.db.userWeights or {}
+
+    local oldCat = entry.primary
+    local feats = entry.result.featList or {}
+
+    local function updateCat(catId, delta)
+        if not catId or catId == "other" or catId == "all" then return end
+        QB.db.userWeights[catId] = QB.db.userWeights[catId] or {}
+        local umap = QB.db.userWeights[catId]
+        for i = 1, #feats do
+            local f = feats[i]
+            -- Focus learning on meaningful words & bigrams (skip noisy char-grams & universal flags)
+            if f:sub(1, 1) ~= "#" and #f >= 2 then
+                local cur = umap[f] or 0
+                umap[f] = Clamp(cur + delta, -WEIGHT_CLAMP, WEIGHT_CLAMP)
+            end
+        end
+    end
+
+    if oldCat and oldCat ~= targetCatId then
+        updateCat(oldCat, -LEARN_RATE)
+    end
+    if targetCatId and targetCatId ~= "other" then
+        updateCat(targetCatId, LEARN_RATE)
+    end
+
+    -- Re-classify entry immediately with updated weights & pin target category
+    local newRes = Classifier.Classify(
+        entry.rawText,
+        entry.sender,
+        entry.channelBase,
+        entry.guid,
+        entry.senderClass
+    )
+    if targetCatId then
+        newRes.primary = targetCatId
+        newRes.matched[targetCatId] = math_max(newRes.matched[targetCatId] or 0, 0.95)
+        local present = false
+        for i = 1, #newRes.matchedList do
+            if newRes.matchedList[i] == targetCatId then present = true; break end
+        end
+        if not present then table_insert(newRes.matchedList, targetCatId) end
+    end
+    entry.result = newRes
+    entry.primary = newRes.primary
+    entry.confidence = newRes.confidence
+end
+
+function Classifier.CountLearnedWeights()
+    if not QB.db or not QB.db.userWeights then return 0 end
+    local count = 0
+    for _, umap in pairs(QB.db.userWeights) do
+        for _ in pairs(umap) do count = count + 1 end
+    end
+    return count
+end
+
+function Classifier.ResetLearnedWeights()
+    if QB.db then
+        QB.db.userWeights = {}
+    end
+end
+
+---------------------------------------------------------------------------
+-- Hybrid Semantic + Substring Search for UI Search Box
+---------------------------------------------------------------------------
+
+function Classifier.SemanticSearchScore(query, entry)
+    if not query or query == "" then return 1.0 end
+    local qLower = string_lower(query)
+    local plainLower = entry.result and entry.result.analysis and entry.result.analysis.lower or ""
+    local senderLower = entry.senderKey or ""
+    local guildLower = entry.guildTag and string_lower(entry.guildTag) or ""
+
+    -- 1. Direct substring match (highest priority)
+    if plainLower:find(qLower, 1, true) or senderLower:find(qLower, 1, true) or guildLower:find(qLower, 1, true) then
+        return 1.0
+    end
+
+    -- 2. All query words matched directly
+    local qTokens = {}
+    local allWordsHit = true
+    for w in string.gmatch(qLower, "[%w]+") do
+        table_insert(qTokens, w)
+        if not plainLower:find(w, 1, true) and not senderLower:find(w, 1, true) then
+            allWordsHit = false
+        end
+    end
+    if #qTokens > 0 and allWordsHit then
+        return 0.92
+    end
+
+    -- 3. Semantic 24-dim vector similarity match (e.g., "open locked chest" -> "Rogue LFW junkboxes")
+    if #qTokens > 0 and entry.result and entry.result.vectorHits and entry.result.vectorHits > 0 then
+        local qVec, qHits = ComputeUnitVector(qTokens)
+        if qHits > 0 then
+            local sim = Classifier.CosineSimilarity(qVec, entry.result.vector)
+            if sim >= 0.58 then
+                return sim * 0.85
+            end
+        end
+    end
+
+    return 0
+end

@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: |cFF66D9EFQuietBoard|r
+## Notes: Semantic public chat deduplication and live categorized listing browser for WoW Forever.
+## Author: Meatchop
+## Version: 1.0.0
+## Category-enUS: Chat & Communication
+## X-Website: https://github.com/Meatchop/Quiet-Board
+## SavedVariables: QuietBoardDB
+## IconTexture: Interface\Icons\INV_Misc_Note_06
+
+Core\SafeAPI.lua
+Core\Normalize.lua
+Data\ForeverData.lua
+Data\SemanticModel.lua
+Engine\Classifier.lua
+Engine\Deduper.lua
+Engine\Watchlist.lua
+Engine\Store.lua
+Engine\ChatHook.lua
+UI\Theme.lua
+UI\ContextMenu.lua
+UI\Window.lua
+UI\Alerts.lua
+UI\Settings.lua
+Test\DryRun.lua

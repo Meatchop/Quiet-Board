@@ -1,0 +1,421 @@
+local ADDON_NAME, QB = ...
+_G.QuietBoard = QB
+
+QB.ADDON_NAME = ADDON_NAME
+QB.VERSION = "1.0.0"
+
+local SafeAPI = {}
+QB.SafeAPI = SafeAPI
+
+local type = type
+local pcall = pcall
+local tostring = tostring
+local string_lower = string.lower
+local string_match = string.match
+local string_gsub = string.gsub
+local wipe = wipe or function(t)
+    for k in pairs(t) do t[k] = nil end
+end
+
+---------------------------------------------------------------------------
+-- Secret value & lockdown guards (WoW 12.x / Forever 16001)
+---------------------------------------------------------------------------
+
+local issecretvalue = _G.issecretvalue
+
+function SafeAPI.IsSecret(v)
+    if type(v) == "nil" or type(issecretvalue) ~= "function" then
+        return false
+    end
+    local ok, secret = pcall(issecretvalue, v)
+    return (not ok) or (secret == true)
+end
+
+function SafeAPI.PlainStr(v)
+    if type(v) ~= "string" then return nil end
+    if SafeAPI.IsSecret(v) then return nil end
+    if v == "" then return nil end
+    return v
+end
+
+function SafeAPI.PlainNum(v)
+    if type(v) ~= "number" then return nil end
+    if SafeAPI.IsSecret(v) then return nil end
+    if v ~= v then return nil end -- NaN guard
+    return v
+end
+
+function SafeAPI.InChatLockdown()
+    local ci = _G.C_ChatInfo
+    if ci and type(ci.InChatMessagingLockdown) == "function" then
+        local ok, locked = pcall(ci.InChatMessagingLockdown)
+        if ok and not SafeAPI.IsSecret(locked) and locked == true then
+            return true
+        end
+    end
+    local fn = _G.InChatMessagingLockdown
+    if type(fn) == "function" then
+        local ok, locked = pcall(fn)
+        if ok and not SafeAPI.IsSecret(locked) and locked == true then
+            return true
+        end
+    end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- Name normalization & class helpers
+---------------------------------------------------------------------------
+
+function SafeAPI.ShortName(name)
+    local s = SafeAPI.PlainStr(name)
+    if not s then return nil end
+    local short = string_match(s, "^([^%-]+)")
+    return short or s
+end
+
+function SafeAPI.SenderKey(name)
+    local s = SafeAPI.ShortName(name)
+    if not s then return nil end
+    return string_lower(s)
+end
+
+function SafeAPI.GetPlayerName()
+    if type(_G.UnitName) ~= "function" then return nil end
+    local ok, name = pcall(_G.UnitName, "player")
+    if not ok then return nil end
+    return SafeAPI.PlainStr(name)
+end
+
+function SafeAPI.GetPlayerLevel()
+    if type(_G.UnitLevel) ~= "function" then return 60 end
+    local ok, lvl = pcall(_G.UnitLevel, "player")
+    if ok then
+        local n = SafeAPI.PlainNum(lvl)
+        if n and n > 0 then return n end
+    end
+    return 60
+end
+
+function SafeAPI.GetClassFromGUID(guid)
+    local g = SafeAPI.PlainStr(guid)
+    if not g or type(_G.GetPlayerInfoByGUID) ~= "function" then return nil end
+    local ok, _, engClass = pcall(_G.GetPlayerInfoByGUID, g)
+    if ok then
+        return SafeAPI.PlainStr(engClass)
+    end
+    return nil
+end
+
+local FALLBACK_CLASS_COLORS = {
+    WARRIOR     = { 0.78, 0.61, 0.43 },
+    PALADIN     = { 0.96, 0.55, 0.73 },
+    HUNTER      = { 0.67, 0.83, 0.45 },
+    ROGUE       = { 1.00, 0.96, 0.41 },
+    PRIEST      = { 1.00, 1.00, 1.00 },
+    DEATHKNIGHT = { 0.77, 0.12, 0.23 },
+    SHAMAN      = { 0.00, 0.44, 0.87 },
+    MAGE        = { 0.25, 0.78, 0.92 },
+    WARLOCK     = { 0.53, 0.53, 0.93 },
+    MONK        = { 0.00, 1.00, 0.60 },
+    DRUID       = { 1.00, 0.49, 0.04 },
+    DEMONHUNTER = { 0.64, 0.19, 0.79 },
+    EVOKER      = { 0.20, 0.58, 0.50 },
+}
+
+function SafeAPI.GetClassColor(engClass)
+    if engClass and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[engClass] then
+        local c = _G.RAID_CLASS_COLORS[engClass]
+        return c.r or 0.85, c.g or 0.85, c.b or 0.85
+    end
+    local fb = engClass and FALLBACK_CLASS_COLORS[engClass]
+    if fb then return fb[1], fb[2], fb[3] end
+    return 0.85, 0.88, 0.92
+end
+
+function SafeAPI.GetClassHex(engClass)
+    local r, g, b = SafeAPI.GetClassColor(engClass)
+    return string.format("%02x%02x%02x", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+end
+
+---------------------------------------------------------------------------
+-- Chat & social action shims (hardware click triggered)
+---------------------------------------------------------------------------
+
+function SafeAPI.AddChatFilter(event, fn)
+    local cfu = _G.ChatFrameUtil
+    if type(cfu) == "table" and type(cfu.AddMessageEventFilter) == "function" then
+        return pcall(cfu.AddMessageEventFilter, event, fn)
+    end
+    local legacy = _G.ChatFrame_AddMessageEventFilter
+    if type(legacy) == "function" then
+        return pcall(legacy, event, fn)
+    end
+    return false
+end
+
+function SafeAPI.OpenWhisper(sender, prefillText)
+    local target = SafeAPI.PlainStr(sender)
+    if not target then return end
+    local text = "/w " .. target .. " " .. (prefillText or "")
+    local cfu = _G.ChatFrameUtil
+    if prefillText and prefillText ~= "" then
+        if type(_G.ChatFrame_OpenChat) == "function" then
+            pcall(_G.ChatFrame_OpenChat, text)
+            return
+        elseif cfu and type(cfu.OpenChat) == "function" then
+            pcall(cfu.OpenChat, text)
+            return
+        end
+    end
+    if cfu and type(cfu.SendTell) == "function" then
+        pcall(cfu.SendTell, target)
+    elseif type(_G.ChatFrame_SendTell) == "function" then
+        pcall(_G.ChatFrame_SendTell, target)
+    elseif type(_G.ChatFrame_OpenChat) == "function" then
+        pcall(_G.ChatFrame_OpenChat, text)
+    end
+end
+
+function SafeAPI.InvitePlayer(sender)
+    local target = SafeAPI.PlainStr(sender)
+    if not target then return end
+    local cpi = _G.C_PartyInfo
+    if cpi and type(cpi.InviteUnit) == "function" then
+        pcall(cpi.InviteUnit, target)
+    elseif type(_G.InviteUnit) == "function" then
+        pcall(_G.InviteUnit, target)
+    end
+end
+
+function SafeAPI.BackdropTemplate()
+    return (_G.BackdropTemplateMixin and "BackdropTemplate") or nil
+end
+
+function SafeAPI.Print(msg)
+    local prefix = "|cFF66D9EF[QuietBoard]|r "
+    if _G.DEFAULT_CHAT_FRAME and _G.DEFAULT_CHAT_FRAME.AddMessage then
+        _G.DEFAULT_CHAT_FRAME:AddMessage(prefix .. tostring(msg))
+    elseif type(_G.print) == "function" then
+        _G.print(prefix .. tostring(msg))
+    end
+end
+
+function SafeAPI.Now()
+    if type(_G.GetTime) == "function" then
+        return _G.GetTime()
+    end
+    return os.clock and os.clock() or 0
+end
+
+function SafeAPI.Epoch()
+    if type(_G.time) == "function" then
+        return _G.time()
+    end
+    return os.time and os.time() or 0
+end
+
+---------------------------------------------------------------------------
+-- Roster Exemption Cache (O(1) lookup for party / raid / guild / friends)
+---------------------------------------------------------------------------
+
+local exemptGroup   = {}
+local exemptGuild   = {}
+local exemptFriends = {}
+local playerSelfKey = nil
+
+function SafeAPI.RefreshSelf()
+    local me = SafeAPI.GetPlayerName()
+    playerSelfKey = me and string_lower(me) or nil
+end
+
+function SafeAPI.RefreshGroupCache()
+    wipe(exemptGroup)
+    if type(_G.IsInRaid) == "function" and _G.IsInRaid() then
+        local n = (type(_G.GetNumGroupMembers) == "function" and _G.GetNumGroupMembers()) or 0
+        for i = 1, n do
+            local ok, unitName = pcall(_G.UnitName, "raid" .. i)
+            if ok then
+                local k = SafeAPI.SenderKey(unitName)
+                if k then exemptGroup[k] = true end
+            end
+        end
+    elseif type(_G.IsInGroup) == "function" and _G.IsInGroup() then
+        for i = 1, 4 do
+            local ok, unitName = pcall(_G.UnitName, "party" .. i)
+            if ok then
+                local k = SafeAPI.SenderKey(unitName)
+                if k then exemptGroup[k] = true end
+            end
+        end
+    end
+end
+
+function SafeAPI.RefreshGuildCache()
+    wipe(exemptGuild)
+    if type(_G.IsInGuild) ~= "function" or not _G.IsInGuild() then return end
+    if type(_G.GetNumGuildMembers) ~= "function" or type(_G.GetGuildRosterInfo) ~= "function" then return end
+    local okN, total = pcall(_G.GetNumGuildMembers)
+    if not okN then return end
+    total = SafeAPI.PlainNum(total) or 0
+    for i = 1, total do
+        local ok, fullName = pcall(_G.GetGuildRosterInfo, i)
+        if ok then
+            local k = SafeAPI.SenderKey(fullName)
+            if k then exemptGuild[k] = true end
+        end
+    end
+end
+
+function SafeAPI.RefreshFriendCache()
+    wipe(exemptFriends)
+    local fl = _G.C_FriendList
+    if fl and type(fl.GetNumFriends) == "function" and type(fl.GetFriendInfoByIndex) == "function" then
+        local okN, count = pcall(fl.GetNumFriends)
+        count = (okN and SafeAPI.PlainNum(count)) or 0
+        for i = 1, count do
+            local ok, info = pcall(fl.GetFriendInfoByIndex, i)
+            if ok and type(info) == "table" then
+                local k = SafeAPI.SenderKey(info.name)
+                if k then exemptFriends[k] = true end
+            end
+        end
+    end
+end
+
+function SafeAPI.RefreshAllRosters()
+    SafeAPI.RefreshSelf()
+    SafeAPI.RefreshGroupCache()
+    SafeAPI.RefreshGuildCache()
+    SafeAPI.RefreshFriendCache()
+end
+
+function SafeAPI.IsExemptSender(sender)
+    local key = SafeAPI.SenderKey(sender)
+    if not key then return false end
+    if playerSelfKey and key == playerSelfKey then return true end
+    local db = QB.db
+    if not db then return false end
+    if db.exemptGroup and exemptGroup[key] then return true end
+    if db.exemptGuild and exemptGuild[key] then return true end
+    if db.exemptFriends and exemptFriends[key] then return true end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- Raid Lockout Cache (GetSavedInstanceInfo)
+---------------------------------------------------------------------------
+
+local savedInstances = {} -- normalized lowercase instance name -> true
+
+function SafeAPI.RefreshSavedInstances()
+    wipe(savedInstances)
+    if type(_G.GetNumSavedInstances) ~= "function" or type(_G.GetSavedInstanceInfo) ~= "function" then
+        return
+    end
+    local okN, count = pcall(_G.GetNumSavedInstances)
+    count = (okN and SafeAPI.PlainNum(count)) or 0
+    for i = 1, count do
+        local ok, name, _, reset, _, locked = pcall(_G.GetSavedInstanceInfo, i)
+        if ok then
+            local n = SafeAPI.PlainStr(name)
+            local r = SafeAPI.PlainNum(reset) or 0
+            local l = (not SafeAPI.IsSecret(locked)) and locked
+            if n and (l or r > 0) then
+                local norm = string_lower(string_gsub(n, "[^%w%s]", ""))
+                savedInstances[norm] = true
+            end
+        end
+    end
+end
+
+function SafeAPI.IsInstanceSaved(instanceName)
+    if not instanceName then return false end
+    local norm = string_lower(string_gsub(instanceName, "[^%w%s]", ""))
+    if savedInstances[norm] then return true end
+    for saved in pairs(savedInstances) do
+        if saved:find(norm, 1, true) or norm:find(saved, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- SavedVariables Defaults
+---------------------------------------------------------------------------
+
+QB.DEFAULTS = {
+    version = 1,
+    paused = false,
+    dedupeCooldown = 600,          -- 10 minutes
+    semanticThreshold = 0.86,      -- 24d embedding cosine similarity threshold
+    jaccardThreshold = 0.78,       -- token overlap threshold
+    minDedupeChars = 16,           -- exempt short casual replies
+    listingTTL = 720,              -- 12 minutes before pruning
+    listingDimAge = 300,           -- 5 minutes before visual dim
+    deltaBypass = true,            -- allow LF1M / last spot urgent updates through
+    crossAltDedupe = true,         -- group multi-alt syndicate ads
+    crossAltWindow = 90,           -- seconds for cross-alt dedupe
+    exemptGroup = true,
+    exemptGuild = true,
+    exemptFriends = true,
+    channels = {
+        CHANNEL = true,
+        YELL = true,
+        SAY = false,               -- off by default so local RP/chat stays untouched
+    },
+    -- Per-category chat policies: "DEDUPE" | "BOARD_ONLY" | "ALWAYS_SHOW"
+    policies = {
+        raids       = "DEDUPE",
+        dungeons    = "DEDUPE",
+        services    = "DEDUPE",
+        summons     = "DEDUPE",
+        enchanting  = "DEDUPE",
+        lockboxes   = "DEDUPE",
+        crafting    = "DEDUPE",
+        guilds      = "DEDUPE",
+        buffs       = "ALWAYS_SHOW",
+        trade       = "DEDUPE",
+        other       = "DEDUPE",
+    },
+    favorites = {},
+    muted = {},                    -- permanent local mute: [senderKey] = { name = ..., added = epoch }
+    userWeights = {},              -- online personal classifier adjustments: [catId] = { [feat] = delta }
+    watchlist = {
+        -- Example disabled starter rule so user sees how Watchlist works
+        { id = "starter_crusader", enabled = false, label = "Crusader Enchant", category = "enchanting", text = "crusader", exclude = "", sound = true },
+    },
+    watchlistSound = true,
+    captureSamples = false,        -- optional passive logger for Tools/train_model.py
+    capturedSamples = {},
+    minimap = { hide = false, angle = 2.35 },
+    window = { point = "CENTER", x = 0, y = 40, width = 820, height = 520 },
+    toastPos = { point = "TOP", x = 0, y = -110 },
+}
+
+local function CopyDefaults(dst, src)
+    if type(dst) ~= "table" then dst = {} end
+    for k, v in pairs(src) do
+        if type(v) == "table" then
+            if k == "watchlist" or k == "capturedSamples" or k == "favorites" or k == "muted" or k == "userWeights" then
+                if dst[k] == nil then
+                    dst[k] = CopyDefaults({}, v)
+                end
+            else
+                dst[k] = CopyDefaults(dst[k], v)
+            end
+        elseif dst[k] == nil then
+            dst[k] = v
+        end
+    end
+    return dst
+end
+
+function SafeAPI.InitDB()
+    if type(_G.QuietBoardDB) ~= "table" then
+        _G.QuietBoardDB = {}
+    end
+    QB.db = CopyDefaults(_G.QuietBoardDB, QB.DEFAULTS)
+    return QB.db
+end
