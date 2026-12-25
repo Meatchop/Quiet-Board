@@ -4,7 +4,9 @@
 ## Author: Meatchop
 ## Version: 1.0.0
 ## Category-enUS: Chat & Communication
+## X-License: MIT
 ## X-Website: https://github.com/Meatchop/Quiet-Board
+## X-Curse-Project-ID: 1903109
 ## SavedVariables: QuietBoardDB
 ## IconTexture: Interface\Icons\INV_Misc_Note_06
 
