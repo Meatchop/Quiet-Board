@@ -6,21 +6,23 @@ Party, Raid, Guild, Officer, Instance, and Whisper chat are **never** touched �
 
 ---
 
-## Features (`v1.2.0`)
+## Features (`v1.2.1`)
 
 * **100% Native Blizzard UI (`16001` FrameXML)**
-  * Built directly on Blizzard's `PortraitFrameTemplate`, `ShowUIPanel` docking, `SearchBoxTemplate`, `WowStyle1FilterDropdownTemplate`, `InsetFrameTemplate`, `WowScrollBoxList` + `MinimalScrollBar`, hanging `PanelTabButtonTemplate` tabs (`Browse`, `Groups`, `Services`, `Guilds`, `Filters`), and `MenuUtil.CreateContextMenu` right-click menus.
+  * Built directly on Blizzard's `PortraitFrameTemplate`, `ShowUIPanel` docking, `SearchBoxTemplate`, `WowStyle1DropdownTemplate`, `WowStyle1FilterDropdownTemplate`, `InsetFrameTemplate`, `WowScrollBoxList` + `MinimalScrollBar`, hanging `PanelTabButtonTemplate` tabs (`Browse`, `Raids`, `Dungeons`, `Services`, `Guilds`, `Filters`), and `MenuUtil.CreateContextMenu` right-click menus.
   * Integrates natively with **Blizzard's Addon Compartment** (minimap drawer), **Options → Keybindings → AddOns** (`Toggle Bulletin Board`), and **Game Menu → Options → AddOns → QuietBoard** (`Settings.RegisterCanvasLayoutCategory`).
-  * Clean single-line scannable rows with click-to-select bottom detail preview (including native clickable `[Item]` / `[Enchant]` / `[Spell]` hyperlinks) and classic `Whisper` / `Invite` action buttons.
+  * Clean single-line scannable rows with live `listings · hidden` session counts, click-to-select bottom detail preview (including native clickable `[Item]` / `[Enchant]` / `[Spell]` hyperlinks), and classic `Whisper` / `Invite` action buttons.
 * **Per-Category Chat Filters (`Always Show` / `Quiet (1x)` / `Silence`)**
-  * Dedicated 5th **`Filters`** tab lets you toggle every category (including Raids, Dungeons, and PvP & Battlegrounds) independently between **Always Show**, **Quiet (1x)** (show first post, hide repeats), and **Silence** (hide confirmed ads even on the first post while still capturing them on the Bulletin Board), plus quick `All Quiet` / `Silence All` buttons.
+  * Dedicated **`Filters`** tab lets you toggle every category (including Raids, Dungeons, and PvP & Battlegrounds) independently between **Always Show**, **Quiet (1x)** (show first post, hide repeats), and **Silence** (hide confirmed ads even on the first post while still capturing them on the Bulletin Board), plus quick `All Quiet` / `Silence All` buttons.
   * **Ad-vs-Conversation Gate:** Silence mode only hides confirmed ads (`adScore`), protecting normal questions and casual public chat from false positives.
   * Catches both exact copies **and** reworded repeat macros using pure-Lua 24-dim domain vector cosine similarity + token overlap.
   * **Meaningful-Delta Bypass:** Urgent updates (e.g. a raid LFM shifting to `LF1M` / `last spot`) still appear once in chat.
   * **Cross-Alt Syndicate Dedupe:** Optionally groups identical long ads posted by rotating alt accounts.
   * **Multi-ChatFrame & Modern Engine Safe:** Uses `lineID` decision caching across multiple chat tabs, `issecretvalue()` / `InChatMessagingLockdown()` fail-open protection, and full support for two-word WoW Forever character names with spaces.
 * **Built for WoW Forever**
-  * **Groups (`Raids, Dungeons & PvP`):** Dedicated filters for **The Barrow Deeps**, **Onyxia's Lair**, and **Hyjal Summit**, Classic + Forever dungeons (`Hall of Thanes`, `Ruins of Lordaeron`, `Excavation Site: Wetlands`, `City of Dalaran`, `The Drowned City`, `Krol'dok Stronghold`, `Alcaz Prison`, `Blackmaw Hold`, `Shaper's Terrace`), **PvP & Battlegrounds** (`Warsong Gulch`, `Arathi Basin`, Forever's **Darkspear Islands**, `Alterac Valley`, and `World PvP / Arena`), `Near My Level`, `Hide HR`, `Hide Saved` (`GetSavedInstanceInfo`), and `Hide Paid`.
+  * **Dedicated `Raids` Tab:** Dedicated filters for **The Barrow Deeps**, **Onyxia's Lair**, **Hyjal Summit**, **Molten Core**, and **Blackwing Lair**, plus `Need Tank`, `Need Heal`, `Hide Hard-Reserves`, and `Hide Saved Raids` (`GetSavedInstanceInfo`).
+  * **Dedicated `Dungeons` Tab:** Native scrollable dropdown listing all **35 WoW Forever dungeons** grouped by subtle level brackets (`Levels 13-25`, `Levels 26-39`, `Levels 40-51`, `Levels 52-60`), including all custom Forever dungeons (`Hall of Thanes`, `Ruins of Lordaeron`, `Excavation Site: Wetlands`, `City of Dalaran`, `The Drowned City`, `Krol'dok Stronghold`, `Alcaz Prison`, `Blackmaw Hold`, `Shaper's Terrace`), plus `Near My Level`, `Need Tank`, `Need Heal`, and `Hide Paid Services`.
+  * **PvP & Battlegrounds:** Dedicated semantic category and filters for **Warsong Gulch**, **Arathi Basin**, Forever's **Darkspear Islands**, **Alterac Valley**, and **World PvP / Arena**.
   * **Services & Trade:** Separates paid Tank/Healer services from unpaid dungeon LFM, plus Summons & Portals, Forever Enchanting (`2H Spellblasting`, `Insight`, `Neck Enchants`, `Crusader`), Lockboxes, Professions, World Buffs & Layers, and Trade (`WTS`/`WTB`/`B>`/`S>`).
   * **Guild Recruitment:** Extracts `<Guild Name>` tags (safely ignoring summon bot brackets like `<SUMMON TANARIS 2G>`) with Casual / Semi-HC / Hardcore / PvP filters.
   * **Watchlist Alerts & Offline Trainer:** Pin custom Watchlist alerts in Options → AddOns, and optionally retrain `Data/SemanticModel.lua` offline with `Tools/train_model.py`.

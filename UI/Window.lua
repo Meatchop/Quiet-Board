@@ -7,6 +7,7 @@ local mainFrame = nil
 local detailsDialog = nil
 local scrollBox = nil
 local scrollBar = nil
+local dungeonDropdown = nil
 local filterDropdown = nil
 local searchBox = nil
 local detailHeader = nil
@@ -18,6 +19,7 @@ local emptyText = nil
 local browseWidgets = {}
 local filtersPanel = nil
 local filterPolicyRows = {}
+local filterStatsText = nil
 local bottomTabs = {}
 
 local cachedEntries = {}
@@ -30,6 +32,7 @@ local function DefaultFilterState(tabId)
         tab       = tabId or "all",
         subCat    = "all",
         raidId    = "all",
+        dungeonId = "all",
         intent    = "all",
         svcRole   = "all",
         summonSub = "all",
@@ -53,6 +56,7 @@ local function IsDefaultFilter()
     local fs = Window.filterState
     return fs.subCat == "all"
         and fs.raidId == "all"
+        and fs.dungeonId == "all"
         and fs.intent == "all"
         and fs.svcRole == "all"
         and fs.summonSub == "all"
@@ -66,6 +70,20 @@ local function IsDefaultFilter()
         and not fs.favOnly
 end
 
+local function UpdateDungeonDropdownText()
+    if not dungeonDropdown then return end
+    local did = Window.filterState.dungeonId or "all"
+    local label = "All Dungeons"
+    if did ~= "all" and QB.Data.DUNGEON_BY_ID and QB.Data.DUNGEON_BY_ID[did] then
+        label = QB.Data.DUNGEON_BY_ID[did].name
+    end
+    if dungeonDropdown.OverrideText then
+        dungeonDropdown:OverrideText(label)
+    elseif dungeonDropdown.SetDefaultText then
+        dungeonDropdown:SetDefaultText(label)
+    end
+end
+
 local function ResetTabFilters()
     local curTab = Window.filterState.tab
     local curSearch = Window.filterState.search
@@ -75,6 +93,7 @@ local function ResetTabFilters()
     Window.filterState.search = curSearch
     Window.filterState.sortKey = curSort
     Window.filterState.sortAsc = curAsc
+    UpdateDungeonDropdownText()
 end
 
 local function GetSelectedEntry()
@@ -196,6 +215,45 @@ end
 -- Native Filter Dropdown Menu Setup (WowStyle1FilterDropdownTemplate)
 ---------------------------------------------------------------------------
 
+local function SetupDungeonDropdown()
+    if not dungeonDropdown or type(dungeonDropdown.SetupMenu) ~= "function" then return end
+
+    dungeonDropdown:SetupMenu(function(_, root)
+        if root.SetScrollMode then
+            root:SetScrollMode(400)
+        end
+        local fs = Window.filterState
+        local function selectDungeon(id)
+            fs.dungeonId = id
+            UpdateDungeonDropdownText()
+            if filterDropdown and filterDropdown.ValidateResetState then
+                pcall(filterDropdown.ValidateResetState, filterDropdown)
+            end
+            Window.Refresh()
+        end
+
+        root:CreateRadio("All Dungeons",
+            function() return (fs.dungeonId or "all") == "all" end,
+            function() selectDungeon("all") end)
+
+        local brackets = QB.Data.DUNGEON_BRACKETS or {}
+        for _, br in ipairs(brackets) do
+            root:CreateDivider()
+            root:CreateTitle("|cFF8E887E" .. br.label .. "|r")
+            for _, dng in ipairs(QB.Data.DUNGEONS) do
+                if dng.minLvl >= br.minStart and dng.minLvl <= br.maxStart then
+                    local did = dng.id
+                    local lbl = string.format("%s  |cFF888580(%d-%d)|r", dng.name, dng.minLvl, dng.maxLvl)
+                    root:CreateRadio(lbl,
+                        function() return fs.dungeonId == did end,
+                        function() selectDungeon(did) end)
+                end
+            end
+        end
+    end)
+    UpdateDungeonDropdownText()
+end
+
 local function SetupFilterDropdown()
     if not filterDropdown or type(filterDropdown.SetupMenu) ~= "function" then return end
 
@@ -226,12 +284,28 @@ local function SetupFilterDropdown()
 
         if tab == "all" then
             root:CreateTitle("Category")
-            addRadio(root, "All Categories", "subCat", "all")
+            root:CreateRadio("All Categories",
+                function() return fs.subCat == "all" and fs.raidId == "all" end,
+                function() fs.subCat = "all"; fs.raidId = "all"; Window.Refresh() end)
             for _, cat in ipairs(QB.Data.CATEGORIES) do
                 if not cat.isVirtual then
-                    addRadio(root, cat.label, "subCat", cat.id)
+                    local cid = cat.id
+                    root:CreateRadio(cat.label,
+                        function() return fs.subCat == cid and fs.raidId == "all" end,
+                        function() fs.subCat = cid; fs.raidId = "all"; Window.Refresh() end)
                 end
             end
+            local bgSub = root:CreateButton("Specific Battleground")
+            local function addBgRadio(lbl, bgKey)
+                bgSub:CreateRadio(lbl,
+                    function() return fs.raidId == bgKey end,
+                    function() fs.subCat = "pvp"; fs.raidId = bgKey; Window.Refresh() end)
+            end
+            addBgRadio("Warsong Gulch (WSG)", "bg_wsg")
+            addBgRadio("Arathi Basin (AB)", "bg_ab")
+            addBgRadio("Darkspear Islands (DI)", "bg_di")
+            addBgRadio("Alterac Valley (AV)", "bg_av")
+            addBgRadio("World PvP / Arena", "bg_wpvp")
             root:CreateDivider()
             root:CreateTitle("Intent")
             addRadio(root, "Any Intent", "intent", "all")
@@ -240,28 +314,29 @@ local function SetupFilterDropdown()
             root:CreateDivider()
             addCheck(root, "Favorites Only", "favOnly")
 
-        elseif tab == "groups" then
-            root:CreateTitle("Activity")
-            addRadio(root, "All Groups (Raids, Dungeons & PvP)", "raidId", "all")
-            addRadio(root, "The Barrow Deeps", "raidId", "barrow_deeps")
-            addRadio(root, "Onyxia's Lair", "raidId", "onyxia")
-            addRadio(root, "Hyjal Summit", "raidId", "hyjal_summit")
-            addRadio(root, "Dungeons Only", "raidId", "dungeons_only")
-            addRadio(root, "PvP & Battlegrounds", "raidId", "pvp_only")
-            local bgSub = root:CreateButton("Specific Battleground")
-            addRadio(bgSub, "Warsong Gulch (WSG)", "raidId", "bg_wsg")
-            addRadio(bgSub, "Arathi Basin (AB)", "raidId", "bg_ab")
-            addRadio(bgSub, "Darkspear Islands (DI)", "raidId", "bg_di")
-            addRadio(bgSub, "Alterac Valley (AV)", "raidId", "bg_av")
-            addRadio(bgSub, "World PvP / Arena", "raidId", "bg_wpvp")
+        elseif tab == "raids" then
+            root:CreateTitle("Raid")
+            addRadio(root, "All Raids", "raidId", "all")
+            for _, raid in ipairs(QB.Data.RAIDS) do
+                addRadio(root, raid.name, "raidId", raid.id)
+            end
             root:CreateDivider()
             root:CreateTitle("Requirements")
-            addCheck(root, "Near My Level", "nearLevel")
             addCheck(root, "Need Tank", "needTank")
             addCheck(root, "Need Heal", "needHeal")
             addCheck(root, "Hide Hard-Reserves", "hideHR")
             addCheck(root, "Hide Saved Raids", "hideSaved")
+            root:CreateDivider()
+            addCheck(root, "Favorites Only", "favOnly")
+
+        elseif tab == "dungeons" then
+            root:CreateTitle("Requirements")
+            addCheck(root, "Near My Level", "nearLevel")
+            addCheck(root, "Need Tank", "needTank")
+            addCheck(root, "Need Heal", "needHeal")
             addCheck(root, "Hide Paid Services", "hidePaid")
+            root:CreateDivider()
+            addCheck(root, "Favorites Only", "favOnly")
 
         elseif tab == "services" then
             root:CreateTitle("Service Type")
@@ -466,6 +541,17 @@ end
 -- Refresh List, Selection & Footer Count
 ---------------------------------------------------------------------------
 
+local function FormatHiddenSummary(includeSession)
+    local hidden = (QB.Store and QB.Store.blockedCount) or 0
+    local str = includeSession
+        and string.format("%d hidden this session", hidden)
+        or string.format("%d hidden", hidden)
+    if QB.db and QB.db.paused then
+        str = str .. "  ·  Paused"
+    end
+    return str
+end
+
 local function RefreshFilterMatrix()
     local policies = (QB.db and QB.db.policies) or QB.DEFAULTS.policies
     for i = 1, #filterPolicyRows do
@@ -474,6 +560,9 @@ local function RefreshFilterMatrix()
         r.cbShow:SetChecked(pol == "ALWAYS_SHOW")
         r.cbQuiet:SetChecked(pol == "DEDUPE")
         r.cbSilence:SetChecked(pol == "BOARD_ONLY")
+    end
+    if filterStatsText then
+        filterStatsText:SetText(FormatHiddenSummary(true))
     end
 end
 
@@ -523,7 +612,8 @@ function Window.Refresh()
 
     emptyText:SetShown(#cachedEntries == 0)
     local n = #cachedEntries
-    countText:SetText(n == 1 and "1 listing" or (tostring(n) .. " listings"))
+    local listStr = (n == 1) and "1 listing" or (tostring(n) .. " listings")
+    countText:SetText(listStr .. "  ·  " .. FormatHiddenSummary(false))
     UpdateDetailAndActions()
 end
 
@@ -556,6 +646,22 @@ local function SelectBottomTab(tabId)
     end
     if filtersPanel then
         filtersPanel:SetShown(isFilters)
+    end
+
+    local isDungeons = (not isFilters) and (tabId == "dungeons")
+    if searchBox and filterDropdown then
+        if isDungeons and dungeonDropdown then
+            searchBox:SetSize(185, 20)
+            dungeonDropdown:Show()
+            filterDropdown:ClearAllPoints()
+            filterDropdown:SetPoint("LEFT", dungeonDropdown, "RIGHT", 8, 0)
+            SetupDungeonDropdown()
+        else
+            searchBox:SetSize(230, 20)
+            if dungeonDropdown then dungeonDropdown:Hide() end
+            filterDropdown:ClearAllPoints()
+            filterDropdown:SetPoint("LEFT", searchBox, "RIGHT", 8, 0)
+        end
     end
 
     if not isFilters then
@@ -608,6 +714,11 @@ function Window.Build()
         Window.filterState.search = self:GetText() or ""
         Window.Refresh()
     end)
+
+    dungeonDropdown = CreateFrame("DropdownButton", "QuietBoardDungeonDropdown", f, "WowStyle1DropdownTemplate")
+    dungeonDropdown:SetSize(205, 22)
+    dungeonDropdown:SetPoint("LEFT", searchBox, "RIGHT", 8, 0)
+    dungeonDropdown:Hide()
 
     filterDropdown = CreateFrame("DropdownButton", "QuietBoardFilterDropdown", f, "WowStyle1FilterDropdownTemplate")
     filterDropdown:SetSize(96, 22)
@@ -715,7 +826,7 @@ function Window.Build()
     -- Bottom Action Bar (Calm count left, 2 primary native red buttons right)
     countText = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     countText:SetPoint("BOTTOMLEFT", 12, 11)
-    countText:SetText("0 listings")
+    countText:SetText("0 listings  ·  0 hidden")
 
     inviteBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     inviteBtn:SetSize(88, 22)
@@ -763,6 +874,11 @@ function Window.Build()
         QB.SafeAPI.PlaySound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
         Window.SetAllAdPolicies("BOARD_ONLY")
     end)
+
+    filterStatsText = filtersPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    filterStatsText:SetPoint("TOPRIGHT", filtersPanel, "TOPRIGHT", -12, -37)
+    filterStatsText:SetJustifyH("RIGHT")
+    filterStatsText:SetText("0 hidden this session")
 
     local fInset = CreateFrame("Frame", nil, filtersPanel, "InsetFrameTemplate")
     fInset:SetPoint("TOPLEFT", filtersPanel, "TOPLEFT", 8, -60)
@@ -858,7 +974,7 @@ function Window.Build()
 
     filtersPanel:Hide()
 
-    -- 5 Hanging Native Bottom Tabs (PanelTabButtonTemplate)
+    -- 6 Hanging Native Bottom Tabs (PanelTabButtonTemplate)
     local prevTab = nil
     for i = 1, #QB.Data.NATIVE_TABS do
         local td = QB.Data.NATIVE_TABS[i]
@@ -882,6 +998,9 @@ function Window.Build()
     f:SetScript("OnShow", function()
         QB.SafeAPI.PlaySound("IG_CHARACTER_INFO_OPEN", 839)
         SetupFilterDropdown()
+        if Window.filterState.tab == "dungeons" then
+            SetupDungeonDropdown()
+        end
         Window.Refresh()
     end)
     f:SetScript("OnHide", function()

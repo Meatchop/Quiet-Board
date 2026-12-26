@@ -33,13 +33,14 @@ Data.SCORABLE_CATEGORIES = {
     "lockboxes", "crafting", "guilds", "buffs", "trade",
 }
 
--- 5 Native Blizzard Hanging Bottom Tabs (PanelTabButtonTemplate)
+-- 6 Native Blizzard Hanging Bottom Tabs (PanelTabButtonTemplate)
 Data.NATIVE_TABS = {
-    { id = "all",      label = "Browse",   title = "Bulletin Board",        categories = nil },
-    { id = "groups",   label = "Groups",   title = "Raids, Dungeons & PvP", categories = { raids = true, dungeons = true, pvp = true } },
-    { id = "services", label = "Services", title = "Services & Trade",      categories = { services = true, summons = true, enchanting = true, lockboxes = true, crafting = true, buffs = true, trade = true } },
-    { id = "guilds",   label = "Guilds",   title = "Guild Recruitment",     categories = { guilds = true } },
-    { id = "filters",  label = "Filters",  title = "Chat Filters",          isFilters = true },
+    { id = "all",      label = "Browse",   title = "Bulletin Board",    categories = nil },
+    { id = "raids",    label = "Raids",    title = "Raids",             categories = { raids = true } },
+    { id = "dungeons", label = "Dungeons", title = "Dungeons",          categories = { dungeons = true } },
+    { id = "services", label = "Services", title = "Services & Trade",  categories = { services = true, summons = true, enchanting = true, lockboxes = true, crafting = true, buffs = true, trade = true } },
+    { id = "guilds",   label = "Guilds",   title = "Guild Recruitment", categories = { guilds = true } },
+    { id = "filters",  label = "Filters",  title = "Chat Filters",      isFilters = true },
 }
 
 Data.NATIVE_TAB_BY_ID = {}
@@ -106,29 +107,36 @@ for i = 1, #Data.RAIDS do
 end
 
 ---------------------------------------------------------------------------
--- WoW Forever + Classic Dungeons (Authentic level ranges from FDJ)
+-- WoW Forever + Classic Dungeons (Complete 35-dungeon catalog from FDJ)
 ---------------------------------------------------------------------------
+
+Data.DUNGEON_BRACKETS = {
+    { id = "13_25", label = "Levels 13-25", minStart = 1,  maxStart = 25 },
+    { id = "26_39", label = "Levels 26-39", minStart = 26, maxStart = 39 },
+    { id = "40_51", label = "Levels 40-51", minStart = 40, maxStart = 51 },
+    { id = "52_60", label = "Levels 52-60", minStart = 52, maxStart = 60 },
+}
 
 Data.DUNGEONS = {
     { id = "rfc",     name = "Ragefire Chasm",               minLvl = 13, maxLvl = 18, aliases = { "ragefire", "rfc" } },
-    { id = "hot",     name = "Hall of Thanes",               minLvl = 13, maxLvl = 20, aliases = { "hall of thanes", "halls of thanes", "thanes" }, contextAliases = { "hot" } },
-    { id = "rol",     name = "Ruins of Lordaeron",           minLvl = 15, maxLvl = 22, aliases = { "ruins of lordaeron", "lordaeron" }, contextAliases = { "rol" } },
+    { id = "hot",     name = "Hall of Thanes",               minLvl = 13, maxLvl = 20, aliases = { "hall of thanes", "halls of thanes", "thanes" }, contextAliases = { "hot", "ht" } },
+    { id = "rol",     name = "Ruins of Lordaeron",           minLvl = 15, maxLvl = 22, aliases = { "ruins of lordaeron", "lordaeron" }, contextAliases = { "rol", "rl" } },
     { id = "wc",      name = "Wailing Caverns",              minLvl = 15, maxLvl = 24, aliases = { "wailing caverns", "wailing" }, contextAliases = { "wc" } },
     { id = "dm_vc",   name = "The Deadmines",                minLvl = 17, maxLvl = 26, aliases = { "deadmines", "deadmine", "vancleef" }, contextAliases = { "vc", "dm" } },
     { id = "sfk",     name = "Shadowfang Keep",              minLvl = 20, maxLvl = 30, aliases = { "shadowfang", "sfk" } },
     { id = "bfd",     name = "Blackfathom Deeps",            minLvl = 24, maxLvl = 32, aliases = { "blackfathom", "bfd" } },
-    { id = "stocks",  name = "The Stockade",                 minLvl = 24, maxLvl = 32, aliases = { "stockade", "stockades", "stocks" } },
+    { id = "stocks",  name = "The Stockade",                 minLvl = 24, maxLvl = 32, aliases = { "stockade", "stockades", "stocks", "sw stocks" } },
     { id = "exca",    name = "Excavation Site: Wetlands",    minLvl = 26, maxLvl = 33, aliases = { "excavation site", "excavation", "exca" } },
-    { id = "dala",    name = "City of Dalaran",              minLvl = 28, maxLvl = 35, aliases = { "city of dalaran", "dalaran" }, contextAliases = { "dala" } },
+    { id = "dala",    name = "City of Dalaran",              minLvl = 28, maxLvl = 35, aliases = { "city of dalaran", "dalaran" }, contextAliases = { "dala", "dal" } },
     { id = "gnomer",  name = "Gnomeregan",                   minLvl = 29, maxLvl = 38, aliases = { "gnomeregan", "gnomer", "gnomergan" } },
     { id = "rfk",     name = "Razorfen Kraul",               minLvl = 29, maxLvl = 38, aliases = { "razorfen kraul", "rfk", "kraul" } },
     { id = "sm_gy",   name = "Scarlet Monastery: Graveyard", minLvl = 30, maxLvl = 38, aliases = { "sm gy", "smgy", "sm graveyard", "scarlet graveyard" } },
-    { id = "sm_lib",  name = "Scarlet Monastery: Library",   minLvl = 33, maxLvl = 41, aliases = { "sm lib", "smlib", "sm library", "scarlet library" } },
+    { id = "sm_lib",  name = "Scarlet Monastery: Library",   minLvl = 33, maxLvl = 41, aliases = { "sm lib", "smlib", "sm library", "scarlet library" }, contextAliases = { "lib" } },
     { id = "drowned", name = "The Drowned City",             minLvl = 35, maxLvl = 42, aliases = { "drowned city", "the drowned city", "drowned" } },
-    { id = "sm_arm",  name = "Scarlet Monastery: Armory",    minLvl = 36, maxLvl = 44, aliases = { "sm arm", "smarm", "sm armory", "scarlet armory" } },
+    { id = "sm_arm",  name = "Scarlet Monastery: Armory",    minLvl = 36, maxLvl = 44, aliases = { "sm arm", "smarm", "sm armory", "scarlet armory" }, contextAliases = { "armory" } },
     { id = "rfd",     name = "Razorfen Downs",               minLvl = 37, maxLvl = 46, aliases = { "razorfen downs", "rfd" } },
-    { id = "sm_cath", name = "Scarlet Monastery: Cathedral", minLvl = 38, maxLvl = 46, aliases = { "sm cath", "smcath", "sm cathedral", "scarlet cathedral", "scarlet monastery" }, contextAliases = { "sm", "cath" } },
-    { id = "kroldok", name = "Krol'dok Stronghold",          minLvl = 40, maxLvl = 47, aliases = { "krol'dok", "kroldok", "stronghold" } },
+    { id = "sm_cath", name = "Scarlet Monastery: Cathedral", minLvl = 38, maxLvl = 46, aliases = { "sm cath", "smcath", "sm cathedral", "scarlet cathedral", "scarlet monastery" }, contextAliases = { "sm", "cath", "cathedral" } },
+    { id = "kroldok", name = "Krol'dok Stronghold",          minLvl = 40, maxLvl = 47, aliases = { "krol'dok", "kroldok", "krol dok", "stronghold" } },
     { id = "ulda",    name = "Uldaman",                      minLvl = 41, maxLvl = 51, aliases = { "uldaman", "ulda", "uld" } },
     { id = "zf",      name = "Zul'Farrak",                   minLvl = 44, maxLvl = 54, aliases = { "zul'farrak", "zulfarrak", "zul farrak", "zf" } },
     { id = "mara",    name = "Maraudon",                     minLvl = 46, maxLvl = 55, aliases = { "maraudon", "mara", "princess run" } },
@@ -137,14 +145,14 @@ Data.DUNGEONS = {
     { id = "brd",     name = "Blackrock Depths",             minLvl = 52, maxLvl = 60, aliases = { "blackrock depths", "brd", "emp run", "arena anger", "lava run" } },
     { id = "dme",     name = "Dire Maul: East",              minLvl = 54, maxLvl = 60, aliases = { "dire maul east", "dm east", "dme", "dmeast", "jump run" } },
     { id = "blackmaw",name = "Blackmaw Hold",                minLvl = 55, maxLvl = 60, aliases = { "blackmaw hold", "blackmaw" }, contextAliases = { "bmh" } },
-    { id = "lbrs",    name = "Lower Blackrock Spire",        minLvl = 55, maxLvl = 60, aliases = { "lower blackrock", "lbrs" } },
+    { id = "lbrs",    name = "Lower Blackrock Spire",        minLvl = 55, maxLvl = 60, aliases = { "lower blackrock", "lower spire", "lbrs" } },
     { id = "dmw",     name = "Dire Maul: West",              minLvl = 56, maxLvl = 60, aliases = { "dire maul west", "dm west", "dmw", "dmwest" } },
     { id = "dmn",     name = "Dire Maul: North",             minLvl = 56, maxLvl = 60, aliases = { "dire maul north", "dm north", "dmn", "dmnorth", "tribute", "dmt", "dire maul" } },
     { id = "scholo",  name = "Scholomance",                  minLvl = 58, maxLvl = 60, aliases = { "scholomance", "scholo" } },
+    { id = "shaper",  name = "Shaper's Terrace",             minLvl = 58, maxLvl = 60, aliases = { "shaper's terrace", "shapers terrace", "shaper terrace", "terrace" }, contextAliases = { "shaper" } },
     { id = "strat_l", name = "Stratholme: Living",           minLvl = 58, maxLvl = 60, aliases = { "strat live", "strat living", "stratlive", "stratholme live", "live strat" } },
     { id = "strat_u", name = "Stratholme: Undead",           minLvl = 58, maxLvl = 60, aliases = { "strat ud", "strat undead", "stratud", "ud strat", "baron run", "stratholme", "strat" } },
-    { id = "shaper",  name = "Shaper's Terrace",             minLvl = 58, maxLvl = 60, aliases = { "shaper's terrace", "shapers terrace", "shaper terrace", "terrace" } },
-    { id = "ubrs",    name = "Upper Blackrock Spire",        minLvl = 59, maxLvl = 60, aliases = { "upper blackrock", "ubrs", "jed rend", "rend run" } },
+    { id = "ubrs",    name = "Upper Blackrock Spire",        minLvl = 59, maxLvl = 60, aliases = { "upper blackrock", "upper spire", "ubrs", "jed rend", "rend run" } },
 }
 
 Data.DUNGEON_BY_ID = {}

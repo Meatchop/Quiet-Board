@@ -350,6 +350,7 @@ function Store.Query(filterState)
     local allowedCats = tabDef and tabDef.categories or nil
     local subCat = fs.subCat or "all"
     local raidId = fs.raidId or "all"
+    local dungeonId = fs.dungeonId or "all"
     local intent = fs.intent or "all"
     local svcRole = fs.svcRole or "all"
     local summonSub = fs.summonSub or "all"
@@ -411,6 +412,14 @@ function Store.Query(filterState)
                     end
                     if not hit then pass = false end
                 end
+            end
+
+            if pass and dungeonId ~= "all" then
+                local hit = false
+                for j = 1, #(res.dungeons or {}) do
+                    if res.dungeons[j] == dungeonId then hit = true; break end
+                end
+                if not hit then pass = false end
             end
 
             if pass and fs.needTank and not (res.roles and res.roles.tank) then pass = false end

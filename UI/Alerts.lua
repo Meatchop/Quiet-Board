@@ -19,10 +19,16 @@ function _G.QuietBoard_OnAddonCompartmentClick(_, buttonName)
     end
 end
 
+local function FormatTooltipStats()
+    local n = #QB.Store.entryList
+    local hidden = QB.Store.blockedCount or 0
+    return string.format("%d active listings  ·  %d hidden", n, hidden)
+end
+
 function _G.QuietBoard_OnAddonCompartmentEnter(_, menuButtonFrame)
     GameTooltip:SetOwner(menuButtonFrame, "ANCHOR_LEFT")
     GameTooltip:AddLine("Bulletin Board", 1, 0.82, 0)
-    GameTooltip:AddLine(string.format("%d active listings", #QB.Store.entryList), 1, 1, 1)
+    GameTooltip:AddLine(FormatTooltipStats(), 1, 1, 1)
     GameTooltip:AddLine("Left-click: Open  |  Right-click: Options", 0.7, 0.7, 0.7)
     GameTooltip:Show()
 end
@@ -193,7 +199,7 @@ function Alerts.InitMinimapButton()
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("Bulletin Board", 1, 0.82, 0)
-        GameTooltip:AddLine(string.format("%d active listings", #QB.Store.entryList), 1, 1, 1)
+        GameTooltip:AddLine(FormatTooltipStats(), 1, 1, 1)
         GameTooltip:AddLine("Left-click: Open  |  Right-click: Options", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)

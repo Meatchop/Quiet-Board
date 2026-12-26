@@ -78,6 +78,7 @@ function ChatHook.ProcessPublicMessage(event, rawText, sender, channelBase, line
     -- Local Mute List: hide immediately from both chat and board
     if QB.Store.IsMuted(senderKey) then
         QB.Store.blockedCount = QB.Store.blockedCount + 1
+        QB.Store.Notify()
         if lid then QB.Deduper.SetLineDecision(lid, true) end
         return true, { muted = true }
     end
@@ -132,6 +133,9 @@ function ChatHook.ProcessPublicMessage(event, rawText, sender, channelBase, line
 
     if shouldHide then
         QB.Store.blockedCount = QB.Store.blockedCount + 1
+        if not indexedEntry then
+            QB.Store.Notify()
+        end
     end
 
     if lid then

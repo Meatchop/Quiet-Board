@@ -82,7 +82,7 @@ function DryRun.Run()
     end
 
     QB.SafeAPI.Print(string.format(
-        "Simulated %d Forever messages: |cFF55EE88%d shown|r, |cFFFFAA44%d hidden as repeats|r, multi-tab lineID cache: %s.",
+        "Simulated %d Forever messages: |cFF55EE88%d shown|r, |cFFFFAA44%d hidden|r, multi-tab lineID cache: %s.",
         #DryRun.FIXTURES, shown, hidden, multiTabOk and "|cFF55EE88OK|r" or "|cFFFF5555FAIL|r"
     ))
     QB.Window.Show()
