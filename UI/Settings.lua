@@ -82,7 +82,7 @@ function SettingsUI.Init()
     scroll:SetPoint("BOTTOMRIGHT", -26, 4)
 
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(560, 1080)
+    content:SetSize(560, 1120)
     scroll:SetScrollChild(content)
 
     local title = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")

@@ -293,6 +293,20 @@ function Store.FormatActivityLabel(entry)
         return (d and d.name) or "Dungeon"
     end
 
+    if entry.primary == "pvp" or (res.battlegrounds and #res.battlegrounds > 0 and res.matched.pvp) then
+        local base = "PvP / BG"
+        if res.battlegrounds and #res.battlegrounds > 0 then
+            local bg = QB.Data.BG_BY_ID and QB.Data.BG_BY_ID[res.battlegrounds[1]]
+            if bg then base = bg.name end
+        end
+        if res.analysis and res.analysis.isUrgent and res.analysis.urgentLabel then
+            return base .. " · " .. res.analysis.urgentLabel
+        elseif res.isPremade then
+            return base .. " · Premade"
+        end
+        return base
+    end
+
     if entry.primary == "guilds" then
         local base = entry.guildTag and ("<" .. entry.guildTag .. ">") or "Guild"
         local gv = res.guildVibes or {}
@@ -381,6 +395,15 @@ function Store.Query(filterState)
             if pass and raidId ~= "all" then
                 if raidId == "dungeons_only" then
                     if not (res.matched.dungeons or e.primary == "dungeons") then pass = false end
+                elseif raidId == "pvp_only" then
+                    if not (res.matched.pvp or e.primary == "pvp") then pass = false end
+                elseif string.sub(raidId, 1, 3) == "bg_" then
+                    local wantBg = string.sub(raidId, 4)
+                    local hit = false
+                    for j = 1, #(res.battlegrounds or {}) do
+                        if res.battlegrounds[j] == wantBg then hit = true; break end
+                    end
+                    if not hit then pass = false end
                 else
                     local hit = false
                     for j = 1, #(res.raids or {}) do

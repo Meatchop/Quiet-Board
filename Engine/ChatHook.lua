@@ -116,11 +116,14 @@ function ChatHook.ProcessPublicMessage(event, rawText, sender, channelBase, line
         if policy == "ALWAYS_SHOW" then
             shouldHide = false
         elseif policy == "BOARD_ONLY" then
-            -- Route straight to the board if classified or substantial ad
-            if shouldIndex then
+            -- Silence mode: hide confirmed ads on the very first post;
+            -- never silence unclassified casual conversation or questions
+            if result.primary ~= "other" and result.isAd then
+                shouldHide = true
+            elseif isRepeat then
                 shouldHide = true
             end
-        else -- "DEDUPE" (Show Once)
+        else -- "DEDUPE" (Quiet: Show Once, hide repeats)
             if isRepeat then
                 shouldHide = true
             end

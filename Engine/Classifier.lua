@@ -187,6 +187,62 @@ local function DetectDungeons(analysis)
     return found
 end
 
+local function HasPvPContext(analysis)
+    if analysis.isLFM then return true end
+    local l = analysis.lower
+    if string_find(l, "%f[%w]pvp%f[%W]") or string_find(l, "%f[%w]wpvp%f[%W]")
+        or string_find(l, "%f[%w]bgs?%f[%W]") or string_find(l, "%f[%w]battlegrounds?%f[%W]")
+        or string_find(l, "%f[%w]premades?%f[%W]") or string_find(l, "%f[%w]honor%f[%W]")
+        or string_find(l, "%f[%w]queu") or string_find(l, "%f[%w]que%f[%W]")
+        or string_find(l, "%f[%w]marks?%f[%W]") or string_find(l, "%f[%w]fc%f[%W]")
+        or string_find(l, "%f[%w]flag%f[%W]") or string_find(l, "%f[%w]hk%f[%W]")
+        or string_find(l, "%f[%w]hks%f[%W]") or string_find(l, "%f[%w]rank")
+        or string_find(l, "%f[%w]r1[0-4]%f[%W]") or string_find(l, "%f[%w]lf%s+")
+        or string_find(l, "%f[%w]heals?%f[%W]") or string_find(l, "%f[%w]healers?%f[%W]")
+        or string_find(l, "%f[%w]pst%f[%W]") or string_find(l, "/w%f[%W]") then
+        return true
+    end
+    return false
+end
+
+local function DetectBattlegrounds(analysis)
+    local lower = analysis.lower
+    local hasCtx = HasPvPContext(analysis)
+    local isBRD = string_find(lower, "%f[%w]brd%f[%W]") ~= nil
+        or string_find(lower, "blackrock%s+depths") ~= nil
+        or string_find(lower, "%f[%w]anger%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]angerforge%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]gorosh%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]savage%s+gladiator") ~= nil
+    local found = {}
+    for _, bg in ipairs(QB.Data.BATTLEGROUNDS or {}) do
+        local hit = false
+        for _, alias in ipairs(bg.aliases) do
+            if MatchPhrase(lower, alias) then
+                hit = true
+                break
+            end
+        end
+        if not hit and hasCtx and bg.contextAliases then
+            for _, alias in ipairs(bg.contextAliases) do
+                if MatchPhrase(lower, alias) then
+                    -- Guard BRD "arena anger" dungeon runs from triggering World PvP Arena
+                    if alias == "arena" and isBRD then
+                        hit = false
+                    else
+                        hit = true
+                    end
+                    break
+                end
+            end
+        end
+        if hit then
+            table_insert(found, bg.id)
+        end
+    end
+    return found
+end
+
 ---------------------------------------------------------------------------
 -- Sub-tag Extractors (Roles, Service Roles, Summon/Portal, Guild Vibe, Buffs)
 ---------------------------------------------------------------------------
@@ -257,7 +313,7 @@ end
 -- Core Hybrid Semantic Classification
 ---------------------------------------------------------------------------
 
-local function CollectFeatureSet(analysis, raidsFound, dungeonsFound)
+local function CollectFeatureSet(analysis, raidsFound, dungeonsFound, bgsFound)
     local feats = {}
     local list = {}
     local function add(f)
@@ -273,6 +329,7 @@ local function CollectFeatureSet(analysis, raidsFound, dungeonsFound)
     for k in pairs(analysis.structFeats) do add(k) end
     if #raidsFound > 0 then add("__raid_anchor") end
     if #dungeonsFound > 0 then add("__dungeon_anchor") end
+    if bgsFound and #bgsFound > 0 then add("__bg_anchor") end
 
     return feats, list
 end
@@ -300,7 +357,8 @@ function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass)
     local analysis = QB.Normalize.Analyze(rawText, sender, channelBase, guid, overrideClass)
     local raidsFound = DetectRaids(analysis)
     local dungeonsFound = DetectDungeons(analysis)
-    local featSet, featList = CollectFeatureSet(analysis, raidsFound, dungeonsFound)
+    local bgsFound = DetectBattlegrounds(analysis)
+    local featSet, featList = CollectFeatureSet(analysis, raidsFound, dungeonsFound, bgsFound)
 
     local unitVec, vecHits = ComputeUnitVector(analysis.tokens)
     local Model = QB.SemanticModel
@@ -371,19 +429,60 @@ function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass)
 
     local intent = ScoreIntent(featList)
 
-    -- Disambiguate Guild Recruitment ads that name-drop raids/dungeons so they stay in Guilds
+    -- Stage 2B: Ad-vs-Conversation binary score (protects normal chat in Silence mode & board)
+    local adZ = Model.adBias or -1.6
+    local adW = Model.adWeights or {}
+    for i = 1, #featList do
+        local w = adW[featList[i]]
+        if w then adZ = adZ + w end
+    end
+    local adScore = Sigmoid(adZ)
+    local isAd = (adScore >= (Model.adThreshold or 0.62))
+
+    -- Demote obvious casual questions / remarks (low adScore) out of listing categories
+    if not isAd and adScore < 0.40 and primaryCat ~= "buffs" then
+        matched = { other = 1.0 }
+        matchedList = { "other" }
+        primaryCat = "other"
+        primaryScore = 0.5
+        intent = "GENERAL"
+    end
+
+    -- Disambiguate Guild Recruitment ads that name-drop raids/dungeons/PvP so they stay in Guilds
     if matched.guilds and scores.guilds >= 0.80 and intent == "RECRUIT" and not analysis.isLFM then
         matched.raids = nil
         matched.dungeons = nil
+        matched.pvp = nil
         for i = #matchedList, 1, -1 do
-            if matchedList[i] == "raids" or matchedList[i] == "dungeons" then
+            if matchedList[i] == "raids" or matchedList[i] == "dungeons" or matchedList[i] == "pvp" then
                 table.remove(matchedList, i)
             end
         end
-        if primaryCat == "raids" or primaryCat == "dungeons" then
+        if primaryCat == "raids" or primaryCat == "dungeons" or primaryCat == "pvp" then
             primaryCat = "guilds"
             primaryScore = scores.guilds
             primaryLogit = logits.guilds or 0
+        end
+    end
+
+    -- Guard [PVP]-prefixed Summon / Enchant / Lockbox / Crafting ads from cross-tagging PvP
+    if matched.pvp and #bgsFound == 0 and (matched.summons or matched.enchanting or matched.lockboxes or matched.crafting) then
+        matched.pvp = nil
+        for i = #matchedList, 1, -1 do
+            if matchedList[i] == "pvp" then table.remove(matchedList, i) end
+        end
+        if primaryCat == "pvp" then
+            primaryCat = "other"
+            primaryScore = 0
+            primaryLogit = -1e9
+            for cid, p in pairs(matched) do
+                local lz = logits[cid] or 0
+                if lz > primaryLogit then
+                    primaryLogit = lz
+                    primaryScore = p
+                    primaryCat = cid
+                end
+            end
         end
     end
 
@@ -427,7 +526,7 @@ function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass)
     local isSummon, isPortal = ExtractSummonSub(analysis.lower, analysis.senderClass)
     local isWBuff, isLayer = ExtractBuffSub(analysis.lower)
 
-    -- Compute dungeon level span for "Near My Level" filter
+    -- Compute dungeon / battleground level span for "Near My Level" filter
     local minLvl, maxLvl = nil, nil
     for _, dId in ipairs(dungeonsFound) do
         local d = QB.Data.DUNGEON_BY_ID[dId]
@@ -436,6 +535,17 @@ function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass)
             maxLvl = maxLvl and math_max(maxLvl, d.maxLvl) or d.maxLvl
         end
     end
+    if not minLvl and #bgsFound > 0 then
+        for _, bgId in ipairs(bgsFound) do
+            local bg = QB.Data.BG_BY_ID and QB.Data.BG_BY_ID[bgId]
+            if bg and bg.minLvl and bg.maxLvl then
+                minLvl = minLvl and math_min(minLvl, bg.minLvl) or bg.minLvl
+                maxLvl = maxLvl and math_max(maxLvl, bg.maxLvl) or bg.maxLvl
+            end
+        end
+    end
+
+    local isPremade = string_find(analysis.lower, "%f[%w]premades?%f[%W]") ~= nil
 
     -- Check HR loot rule presence
     local hasHR = false
@@ -453,11 +563,15 @@ function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass)
         matchedList = matchedList,
         primary = primaryCat,
         confidence = primaryScore,
+        adScore = adScore,
+        isAd = isAd,
         reasons = reasonsByCat[primaryCat] or {},
         reasonsByCat = reasonsByCat,
         intent = intent,
         raids = raidsFound,
         dungeons = dungeonsFound,
+        battlegrounds = bgsFound,
+        isPremade = isPremade,
         minLvl = minLvl,
         maxLvl = maxLvl,
         roles = roles,

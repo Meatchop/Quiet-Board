@@ -11,6 +11,7 @@ Data.CATEGORIES = {
     { id = "all",        label = "All Listings",        short = "All",       color = { 0.85, 0.88, 0.92 }, isVirtual = true },
     { id = "raids",      label = "Raids",               short = "Raids",     color = { 1.00, 0.55, 0.25 } },
     { id = "dungeons",   label = "Dungeons",            short = "Dungeons",  color = { 0.40, 0.78, 1.00 } },
+    { id = "pvp",        label = "PvP & Battlegrounds", short = "PvP / BG",  color = { 0.95, 0.35, 0.35 } },
     { id = "services",   label = "Tank / Heal Services",short = "Services",  color = { 0.35, 0.92, 0.60 } },
     { id = "summons",    label = "Summons & Portals",   short = "Summons",   color = { 0.72, 0.52, 1.00 } },
     { id = "enchanting", label = "Enchanting",          short = "Enchants",  color = { 0.95, 0.45, 0.88 } },
@@ -28,16 +29,17 @@ for i = 1, #Data.CATEGORIES do
 end
 
 Data.SCORABLE_CATEGORIES = {
-    "raids", "dungeons", "services", "summons", "enchanting",
+    "raids", "dungeons", "pvp", "services", "summons", "enchanting",
     "lockboxes", "crafting", "guilds", "buffs", "trade",
 }
 
--- 4 Native Blizzard Hanging Bottom Tabs (PanelTabButtonTemplate)
+-- 5 Native Blizzard Hanging Bottom Tabs (PanelTabButtonTemplate)
 Data.NATIVE_TABS = {
-    { id = "all",      label = "Browse",   title = "Bulletin Board",    categories = nil },
-    { id = "groups",   label = "Groups",   title = "Raids & Dungeons",  categories = { raids = true, dungeons = true } },
-    { id = "services", label = "Services", title = "Services & Trade",  categories = { services = true, summons = true, enchanting = true, lockboxes = true, crafting = true, buffs = true, trade = true } },
-    { id = "guilds",   label = "Guilds",   title = "Guild Recruitment", categories = { guilds = true } },
+    { id = "all",      label = "Browse",   title = "Bulletin Board",        categories = nil },
+    { id = "groups",   label = "Groups",   title = "Raids, Dungeons & PvP", categories = { raids = true, dungeons = true, pvp = true } },
+    { id = "services", label = "Services", title = "Services & Trade",      categories = { services = true, summons = true, enchanting = true, lockboxes = true, crafting = true, buffs = true, trade = true } },
+    { id = "guilds",   label = "Guilds",   title = "Guild Recruitment",     categories = { guilds = true } },
+    { id = "filters",  label = "Filters",  title = "Chat Filters",          isFilters = true },
 }
 
 Data.NATIVE_TAB_BY_ID = {}
@@ -46,9 +48,9 @@ for i = 1, #Data.NATIVE_TABS do
 end
 
 Data.POLICY_OPTIONS = {
-    { id = "DEDUPE",      label = "Show Once (Hide Repeats)" },
-    { id = "BOARD_ONLY",  label = "Board Only (Hide in Chat)" },
-    { id = "ALWAYS_SHOW", label = "Always Show in Chat" },
+    { id = "ALWAYS_SHOW", label = "Always Show" },
+    { id = "DEDUPE",      label = "Quiet (Show Once)" },
+    { id = "BOARD_ONLY",  label = "Silence (Hide in Chat)" },
 }
 
 ---------------------------------------------------------------------------
@@ -151,6 +153,63 @@ for i = 1, #Data.DUNGEONS do
 end
 
 ---------------------------------------------------------------------------
+-- WoW Forever Battlegrounds & PvP Activities (Includes Forever's Darkspear Islands)
+---------------------------------------------------------------------------
+
+Data.BATTLEGROUNDS = {
+    {
+        id = "wsg",
+        name = "Warsong Gulch",
+        short = "WSG",
+        minLvl = 10,
+        maxLvl = 60,
+        aliases = { "warsong gulch", "warsong", "wsg" },
+        contextAliases = {},
+    },
+    {
+        id = "ab",
+        name = "Arathi Basin",
+        short = "AB",
+        minLvl = 20,
+        maxLvl = 60,
+        aliases = { "arathi basin" },
+        contextAliases = { "ab" },
+    },
+    {
+        id = "di",
+        name = "Darkspear Islands",
+        short = "Darkspear",
+        minLvl = 30,
+        maxLvl = 60,
+        aliases = { "darkspear islands", "darkspear island", "darkspear clash" },
+        contextAliases = { "di", "darkspear" },
+    },
+    {
+        id = "av",
+        name = "Alterac Valley",
+        short = "AV",
+        minLvl = 51,
+        maxLvl = 60,
+        aliases = { "alterac valley" },
+        contextAliases = { "av" },
+    },
+    {
+        id = "wpvp",
+        name = "World PvP",
+        short = "World PvP",
+        minLvl = 1,
+        maxLvl = 60,
+        aliases = { "wpvp", "world pvp", "gurubashi", "stv arena" },
+        contextAliases = { "arena", "tarren mill", "southshore", "city raid", "astranaar", "crossroads" },
+    },
+}
+
+Data.BG_BY_ID = {}
+for i = 1, #Data.BATTLEGROUNDS do
+    Data.BG_BY_ID[Data.BATTLEGROUNDS[i].id] = Data.BATTLEGROUNDS[i]
+end
+
+---------------------------------------------------------------------------
 -- Contextual Sub-Filter Chips per Category
 ---------------------------------------------------------------------------
 
@@ -174,6 +233,14 @@ Data.SUBFILTERS = {
         { id = "need_tank",  label = "Need Tank" },
         { id = "need_heal",  label = "Need Heal" },
         { id = "hide_paid",  label = "Hide Paid" },
+    },
+    pvp = {
+        { id = "bg_wsg",    label = "Warsong Gulch" },
+        { id = "bg_ab",     label = "Arathi Basin" },
+        { id = "bg_di",     label = "Darkspear Islands" },
+        { id = "bg_av",     label = "Alterac Valley" },
+        { id = "bg_wpvp",   label = "World PvP" },
+        { id = "need_heal", label = "Need Heal" },
     },
     services = {
         { id = "offer",     label = "Offering" },

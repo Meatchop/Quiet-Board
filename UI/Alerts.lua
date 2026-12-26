@@ -147,7 +147,7 @@ function Alerts.InitMinimapButton()
     local bg = b:CreateTexture(nil, "BACKGROUND")
     bg:SetSize(20, 20)
     bg:SetPoint("CENTER")
-    bg:SetTexture("Interface\\Icons\\INV_Misc_Note_06")
+    bg:SetTexture("Interface\\Icons\\INV_Misc_Note_02")
     bg:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
     local border = b:CreateTexture(nil, "OVERLAY")

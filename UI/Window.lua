@@ -15,6 +15,9 @@ local countText = nil
 local whisperBtn = nil
 local inviteBtn = nil
 local emptyText = nil
+local browseWidgets = {}
+local filtersPanel = nil
+local filterPolicyRows = {}
 local bottomTabs = {}
 
 local cachedEntries = {}
@@ -120,8 +123,8 @@ local function ShowListingDetails(entry)
     local catMeta = QB.Data.CATEGORY_BY_ID[entry.primary]
     local catName = catMeta and catMeta.label or entry.primary
     local lines = {
-        string.format("|cFFFFD100Category:|r %s (%.0f%%)   |cFFFFD100Intent:|r %s",
-            catName, (entry.confidence or 0) * 100, res.intent or "GENERAL"),
+        string.format("|cFFFFD100Category:|r %s (%.0f%%)   |cFFFFD100Intent:|r %s   |cFFFFD100Ad:|r %.0f%%",
+            catName, (entry.confidence or 0) * 100, res.intent or "GENERAL", (res.adScore or 0) * 100),
         string.format("|cFFFFD100Player:|r %s (%s)   |cFFFFD100Channel:|r %s",
             entry.senderShort, entry.senderClass or "Unknown", entry.channelBase or "Channel"),
         string.format("|cFFFFD100Seen:|r ×%d (%s, sim %.2f)",
@@ -239,11 +242,18 @@ local function SetupFilterDropdown()
 
         elseif tab == "groups" then
             root:CreateTitle("Activity")
-            addRadio(root, "All Raids & Dungeons", "raidId", "all")
+            addRadio(root, "All Groups (Raids, Dungeons & PvP)", "raidId", "all")
             addRadio(root, "The Barrow Deeps", "raidId", "barrow_deeps")
             addRadio(root, "Onyxia's Lair", "raidId", "onyxia")
             addRadio(root, "Hyjal Summit", "raidId", "hyjal_summit")
             addRadio(root, "Dungeons Only", "raidId", "dungeons_only")
+            addRadio(root, "PvP & Battlegrounds", "raidId", "pvp_only")
+            local bgSub = root:CreateButton("Specific Battleground")
+            addRadio(bgSub, "Warsong Gulch (WSG)", "raidId", "bg_wsg")
+            addRadio(bgSub, "Arathi Basin (AB)", "raidId", "bg_ab")
+            addRadio(bgSub, "Darkspear Islands (DI)", "raidId", "bg_di")
+            addRadio(bgSub, "Alterac Valley (AV)", "raidId", "bg_av")
+            addRadio(bgSub, "World PvP / Arena", "raidId", "bg_wpvp")
             root:CreateDivider()
             root:CreateTitle("Requirements")
             addCheck(root, "Near My Level", "nearLevel")
@@ -456,12 +466,43 @@ end
 -- Refresh List, Selection & Footer Count
 ---------------------------------------------------------------------------
 
+local function RefreshFilterMatrix()
+    local policies = (QB.db and QB.db.policies) or QB.DEFAULTS.policies
+    for i = 1, #filterPolicyRows do
+        local r = filterPolicyRows[i]
+        local pol = policies[r.catId] or "DEDUPE"
+        r.cbShow:SetChecked(pol == "ALWAYS_SHOW")
+        r.cbQuiet:SetChecked(pol == "DEDUPE")
+        r.cbSilence:SetChecked(pol == "BOARD_ONLY")
+    end
+end
+
+function Window.SetAllAdPolicies(mode)
+    if not QB.db then return end
+    QB.db.policies = QB.db.policies or {}
+    for _, cat in ipairs(QB.Data.CATEGORIES) do
+        if not cat.isVirtual and cat.id ~= "other" then
+            if cat.id == "buffs" then
+                QB.db.policies[cat.id] = "ALWAYS_SHOW"
+            else
+                QB.db.policies[cat.id] = mode
+            end
+        end
+    end
+    RefreshFilterMatrix()
+end
+
 function Window.Refresh()
     if not mainFrame or not mainFrame:IsShown() then
         needsRefresh = true
         return
     end
     needsRefresh = false
+
+    if Window.filterState.tab == "filters" then
+        RefreshFilterMatrix()
+        return
+    end
 
     cachedEntries = QB.Store.Query(Window.filterState)
     for i = 1, #cachedEntries do
@@ -494,6 +535,8 @@ local function SelectBottomTab(tabId)
     Window.filterState.tab = tabId
     ResetTabFilters()
     local tabDef = QB.Data.NATIVE_TAB_BY_ID[tabId] or QB.Data.NATIVE_TABS[1]
+    local isFilters = tabDef.isFilters == true
+
     if mainFrame and mainFrame.SetTitle then
         mainFrame:SetTitle(tabDef.title)
     elseif mainFrame and mainFrame.TitleText then
@@ -507,7 +550,17 @@ local function SelectBottomTab(tabId)
             if PanelTemplates_DeselectTab then PanelTemplates_DeselectTab(tb) end
         end
     end
-    SetupFilterDropdown()
+
+    for i = 1, #browseWidgets do
+        browseWidgets[i]:SetShown(not isFilters)
+    end
+    if filtersPanel then
+        filtersPanel:SetShown(isFilters)
+    end
+
+    if not isFilters then
+        SetupFilterDropdown()
+    end
     Window.Refresh()
 end
 
@@ -529,10 +582,10 @@ function Window.Build()
     elseif f.TitleText then
         f.TitleText:SetText("Bulletin Board")
     end
-    if f.SetPortraitTextureRaw then
-        f:SetPortraitTextureRaw(134414) -- Interface\Icons\INV_Misc_Note_06
-    elseif f.SetPortraitToAsset then
-        f:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Note_06")
+    if f.SetPortraitToAsset then
+        f:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Note_02")
+    elseif f.SetPortraitTextureRaw then
+        f:SetPortraitTextureRaw("Interface\\Icons\\INV_Misc_Note_02")
     end
 
     -- Native Blizzard UIPanel docking + Escape fallback
@@ -685,7 +738,127 @@ function Window.Build()
         end
     end)
 
-    -- 4 Hanging Native Bottom Tabs (PanelTabButtonTemplate)
+    browseWidgets = { searchBox, filterDropdown, listInset, detailInset, countText, whisperBtn, inviteBtn }
+
+    -----------------------------------------------------------------------
+    -- 5th Tab: Native Chat Filters Matrix (Always Show / Quiet / Silence)
+    -----------------------------------------------------------------------
+    filtersPanel = CreateFrame("Frame", nil, f)
+    filtersPanel:SetAllPoints(f)
+
+    local allQuietBtn = CreateFrame("Button", nil, filtersPanel, "UIPanelButtonTemplate")
+    allQuietBtn:SetSize(96, 22)
+    allQuietBtn:SetPoint("TOPLEFT", filtersPanel, "TOPLEFT", 62, -32)
+    allQuietBtn:SetText("All Quiet")
+    allQuietBtn:SetScript("OnClick", function()
+        QB.SafeAPI.PlaySound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
+        Window.SetAllAdPolicies("DEDUPE")
+    end)
+
+    local silenceAllBtn = CreateFrame("Button", nil, filtersPanel, "UIPanelButtonTemplate")
+    silenceAllBtn:SetSize(102, 22)
+    silenceAllBtn:SetPoint("LEFT", allQuietBtn, "RIGHT", 6, 0)
+    silenceAllBtn:SetText("Silence All")
+    silenceAllBtn:SetScript("OnClick", function()
+        QB.SafeAPI.PlaySound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
+        Window.SetAllAdPolicies("BOARD_ONLY")
+    end)
+
+    local fInset = CreateFrame("Frame", nil, filtersPanel, "InsetFrameTemplate")
+    fInset:SetPoint("TOPLEFT", filtersPanel, "TOPLEFT", 8, -60)
+    fInset:SetPoint("BOTTOMRIGHT", filtersPanel, "BOTTOMRIGHT", -8, 36)
+
+    local fHdrBg = fInset:CreateTexture(nil, "ARTWORK")
+    fHdrBg:SetPoint("TOPLEFT", 3, -3)
+    fHdrBg:SetPoint("TOPRIGHT", -3, -3)
+    fHdrBg:SetHeight(22)
+    fHdrBg:SetColorTexture(0, 0, 0, 0.35)
+
+    local fHdrLine = fInset:CreateTexture(nil, "OVERLAY")
+    fHdrLine:SetPoint("TOPLEFT", fHdrBg, "BOTTOMLEFT", 0, 0)
+    fHdrLine:SetPoint("TOPRIGHT", fHdrBg, "BOTTOMRIGHT", 0, 0)
+    fHdrLine:SetHeight(1)
+    fHdrLine:SetColorTexture(0.45, 0.40, 0.30, 0.55)
+
+    local function makeFilterHdr(text, xLeft, width, justify)
+        local fs = fInset:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        fs:SetPoint("TOPLEFT", fInset, "TOPLEFT", xLeft, -7)
+        fs:SetWidth(width)
+        fs:SetJustifyH(justify or "CENTER")
+        fs:SetText(text)
+    end
+    makeFilterHdr("Category",     14, 230, "LEFT")
+    makeFilterHdr("Always Show", 265, 100, "CENTER")
+    makeFilterHdr("Quiet (1x)",  385, 100, "CENTER")
+    makeFilterHdr("Silence",     505, 100, "CENTER")
+
+    filterPolicyRows = {}
+    local rowY = -28
+    local rowIdx = 0
+    for _, cat in ipairs(QB.Data.CATEGORIES) do
+        if not cat.isVirtual and cat.id ~= "other" then
+            rowIdx = rowIdx + 1
+            local cid = cat.id
+            local rFrame = CreateFrame("Frame", nil, fInset)
+            rFrame:SetHeight(30)
+            rFrame:SetPoint("TOPLEFT", fInset, "TOPLEFT", 4, rowY)
+            rFrame:SetPoint("TOPRIGHT", fInset, "TOPRIGHT", -4, rowY)
+
+            if (rowIdx % 2) == 0 then
+                local stripe = rFrame:CreateTexture(nil, "BACKGROUND")
+                stripe:SetAllPoints()
+                stripe:SetColorTexture(1, 1, 1, 0.025)
+            end
+
+            local lbl = rFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            lbl:SetPoint("LEFT", rFrame, "LEFT", 10, 0)
+            lbl:SetWidth(235)
+            lbl:SetJustifyH("LEFT")
+            lbl:SetText(cat.label)
+
+            local function makeModeCheck(xCenter, policyVal, tipText)
+                local cb = CreateFrame("CheckButton", nil, rFrame, "UICheckButtonTemplate")
+                cb:SetSize(24, 24)
+                cb:SetPoint("CENTER", rFrame, "LEFT", xCenter, 0)
+                cb:SetScript("OnClick", function()
+                    if QB.db then
+                        QB.db.policies = QB.db.policies or {}
+                        QB.db.policies[cid] = policyVal
+                    end
+                    QB.SafeAPI.PlaySound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
+                    RefreshFilterMatrix()
+                end)
+                cb:SetScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    GameTooltip:AddLine(cat.label, 1, 0.82, 0)
+                    GameTooltip:AddLine(tipText, 1, 1, 1, true)
+                    GameTooltip:Show()
+                end)
+                cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                return cb
+            end
+
+            local cbShow    = makeModeCheck(311, "ALWAYS_SHOW", "Always Show: never hide these messages in chat (still indexed on the Bulletin Board).")
+            local cbQuiet   = makeModeCheck(431, "DEDUPE",      "Quiet (1x): show the first post in chat, hide repeated announcements while refreshing the board.")
+            local cbSilence = makeModeCheck(551, "BOARD_ONLY",  "Silence: hide confirmed ads even on the first post while still capturing them on the Bulletin Board.")
+
+            table.insert(filterPolicyRows, {
+                catId = cid,
+                cbShow = cbShow,
+                cbQuiet = cbQuiet,
+                cbSilence = cbSilence,
+            })
+            rowY = rowY - 30
+        end
+    end
+
+    local filterFootnote = filtersPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    filterFootnote:SetPoint("BOTTOMLEFT", filtersPanel, "BOTTOMLEFT", 12, 11)
+    filterFootnote:SetText("Silence hides confirmed ads on the first post while keeping them on the Bulletin Board.")
+
+    filtersPanel:Hide()
+
+    -- 5 Hanging Native Bottom Tabs (PanelTabButtonTemplate)
     local prevTab = nil
     for i = 1, #QB.Data.NATIVE_TABS do
         local td = QB.Data.NATIVE_TABS[i]

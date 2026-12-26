@@ -2,7 +2,7 @@ local ADDON_NAME, QB = ...
 _G.QuietBoard = QB
 
 QB.ADDON_NAME = ADDON_NAME
-QB.VERSION = "1.1.0"
+QB.VERSION = "1.2.0"
 
 -- Native WoW Keybindings UI localization globals (used by Bindings.xml)
 _G.BINDING_HEADER_QUIETBOARD = "QuietBoard"
@@ -396,6 +396,7 @@ QB.DEFAULTS = {
     policies = {
         raids       = "DEDUPE",
         dungeons    = "DEDUPE",
+        pvp         = "DEDUPE",
         services    = "DEDUPE",
         summons     = "DEDUPE",
         enchanting  = "DEDUPE",

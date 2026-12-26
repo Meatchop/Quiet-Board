@@ -311,20 +311,52 @@ function Normalize.Analyze(rawText, sender, channelBase, guid, overrideClass)
     -- Structured semantic feature flags fed directly into linear classifier
     local structFeats = {}
     -- Detect Forever/Classic trade shorthand: "B> Item 400g" (WTB) and "S> Item" (WTS)
-    if string_find(lower, "^%s*b%s*>") or string_find(lower, "%s+b%s*>") then
+    local hasBShort = string_find(lower, "^%s*b%s*>") ~= nil or string_find(lower, "%s+b%s*>") ~= nil
+    local hasSShort = string_find(lower, "^%s*s%s*>") ~= nil or string_find(lower, "%s+s%s*>") ~= nil
+    if hasBShort then
         structFeats["__wtb_short"] = true
         if not tokenSet["wtb"] then
             tokenSet["wtb"] = true
             table_insert(tokens, "wtb")
         end
     end
-    if string_find(lower, "^%s*s%s*>") or string_find(lower, "%s+s%s*>") then
+    if hasSShort then
         structFeats["__wts_short"] = true
         if not tokenSet["wts"] then
             tokenSet["wts"] = true
             table_insert(tokens, "wts")
         end
     end
+
+    -- Ad-vs-Conversation signals (protects normal questions/chatter in Silence mode)
+    local trimmedPlain = string_match(plainText or "", "^%s*(.-)%s*$") or ""
+    if string_sub(trimmedPlain, -1) == "?" then
+        structFeats["__ends_question"] = true
+    end
+    if hasBShort or hasSShort or isLFM
+        or string_find(lower, "%f[%w]wts%f[%W]")
+        or string_find(lower, "%f[%w]wtb%f[%W]")
+        or string_find(lower, "%f[%w]wtt%f[%W]")
+        or string_find(lower, "%f[%w]lfw%f[%W]")
+        or string_find(lower, "%f[%w]lf%s+")
+        or string_find(lower, "%f[%w]for%s+hire%f[%W]")
+        or string_find(lower, "%f[%w]recruiting%f[%W]") then
+        structFeats["__has_ad_prefix"] = true
+    end
+    if string_find(lower, "/w%f[%W]")
+        or string_find(lower, "%f[%w]pst%f[%W]")
+        or string_find(lower, "%f[%w]whisper%f[%W]")
+        or string_find(lower, "%f[%w]inv%f[%W]")
+        or string_find(lower, "%f[%w]pm%s+me%f[%W]") then
+        structFeats["__has_whisper_cta"] = true
+    end
+    if hasGold
+        or string_find(lower, "%f[%w]tips?%f[%W]")
+        or string_find(lower, "%f[%w]free%f[%W]")
+        or string_find(lower, "%f[%w]cod%f[%W]") then
+        structFeats["__has_price_or_tip"] = true
+    end
+
     if senderClass then structFeats["__class_" .. string_lower(senderClass)] = true end
     if guildTag then structFeats["__guild_tag"] = true end
     if hasGold then structFeats["__has_gold"] = true end

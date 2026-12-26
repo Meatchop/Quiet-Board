@@ -32,7 +32,7 @@ import sys
 from typing import Dict, List, Set, Tuple
 
 CATEGORIES = [
-    "raids", "dungeons", "services", "summons", "enchanting",
+    "raids", "dungeons", "pvp", "services", "summons", "enchanting",
     "lockboxes", "crafting", "guilds", "buffs", "trade",
 ]
 INTENTS = ["OFFER", "SEEK", "GROUP_LFM", "RECRUIT", "ANNOUNCE"]

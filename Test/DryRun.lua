@@ -18,6 +18,11 @@ DryRun.FIXTURES = {
     { sender = "Bram",        class = "PALADIN", ch = "LookingForGroup", msg = "LFM Hall of Thanes full quest run, need Tank and 2 DPS" },
     { sender = "Drek",        class = "WARRIOR", ch = "LookingForGroup", msg = "LF1M Heal for Strat Live, orbs RR, ready at entrance" },
     { sender = "Sera",        class = "MAGE",    ch = "LookingForGroup", msg = "LFM Shaper's Terrace & Blackmaw Hold, need Tank + Heal" },
+    -- PvP & Battlegrounds (Classic + WoW Forever Darkspear Islands)
+    { sender = "Bloodfang",   class = "DRUID",   ch = "LookingForGroup", msg = "LFM WSG premade! Need 1 FC and 2 Heals, Discord req, PST!" },
+    { sender = "Tidebreaker", class = "SHAMAN",  ch = "World",           msg = "LFM Darkspear Islands premade 12/15 — need 2 Heals + geared DPS, whisper inv" },
+    { sender = "Marshal",     class = "PALADIN", ch = "LookingForGroup", msg = "LF2M AB premade queuing now, need Priest healer and ranged DPS" },
+    { sender = "Marshal",     class = "PALADIN", ch = "LookingForGroup", msg = "LF2M AB premade queuing now, need Priest healer and ranged DPS" }, -- exact repeat -> hide
     -- Tank & Healer Paid Services (must separate cleanly from normal LFM!)
     { sender = "Ironwall",    class = "WARRIOR", ch = "Trade",           msg = "Geared Prot Tank for hire! Selling fast Strat/Scholo/BRD tank runs — 15g/run or 1st orb HR" },
     { sender = "Lumina",      class = "PRIEST",  ch = "Trade",           msg = "Healer LFW! Healing any 60 dungeon for 5g entrance fee + unneeded greed loot" },
@@ -144,6 +149,12 @@ SlashCmdList["QUIETBOARD"] = function(msg)
         QB.Settings.Open()
     elseif cmd == "test" or cmd == "sim" then
         DryRun.Run()
+    elseif cmd == "quiet" then
+        QB.Window.SetAllAdPolicies("DEDUPE")
+        QB.SafeAPI.Print("Chat Filters set to |cFFFFD100Quiet|r (show first post, hide repeats).")
+    elseif cmd == "silence" then
+        QB.Window.SetAllAdPolicies("BOARD_ONLY")
+        QB.SafeAPI.Print("Chat Filters set to |cFFFFD100Silence|r (hide confirmed ads on first post; World Buffs stay visible).")
     elseif cmd == "pause" then
         if QB.db then
             QB.db.paused = not QB.db.paused
@@ -155,6 +166,6 @@ SlashCmdList["QUIETBOARD"] = function(msg)
         QB.Deduper.Reset()
         QB.SafeAPI.Print("Cleared listings and dedupe history.")
     else
-        QB.SafeAPI.Print("Commands: |cFF66D9EF/qb|r (window), |cFF66D9EF/qb config|r, |cFF66D9EF/qb test|r, |cFF66D9EF/qb pause|r, |cFF66D9EF/qb clear|r")
+        QB.SafeAPI.Print("Commands: |cFF66D9EF/qb|r (window), |cFF66D9EF/qb quiet|r, |cFF66D9EF/qb silence|r, |cFF66D9EF/qb config|r, |cFF66D9EF/qb test|r, |cFF66D9EF/qb pause|r, |cFF66D9EF/qb clear|r")
     end
 end

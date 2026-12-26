@@ -2,13 +2,13 @@
 ## Title: QuietBoard
 ## Notes: Semantic public chat deduplication and native Bulletin Board for WoW Forever.
 ## Author: Meatchop
-## Version: 1.1.0
+## Version: 1.2.0
 ## Category-enUS: Chat & Communication
 ## X-License: MIT
 ## X-Website: https://github.com/Meatchop/Quiet-Board
 ## X-Curse-Project-ID: 1903109
 ## SavedVariables: QuietBoardDB
-## IconTexture: Interface\Icons\INV_Misc_Note_06
+## IconTexture: Interface\Icons\INV_Misc_Note_02
 ## AddonCompartmentFunc: QuietBoard_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: QuietBoard_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: QuietBoard_OnAddonCompartmentLeave
