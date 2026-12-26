@@ -310,9 +310,15 @@ function Normalize.Analyze(rawText, sender, channelBase, guid, overrideClass)
 
     -- Structured semantic feature flags fed directly into linear classifier
     local structFeats = {}
-    -- Detect Forever/Classic trade shorthand: "B> Item 400g" (WTB) and "S> Item" (WTS)
+    -- Detect Forever/Classic trade shorthand: "B> Item 400g" (WTB), "S> Item" (WTS),
+    -- and common spaced typing slips like "WT S[Item]" / "WT B" / "LF W" / "LF M"
     local hasBShort = string_find(lower, "^%s*b%s*>") ~= nil or string_find(lower, "%s+b%s*>") ~= nil
+        or string_find(lower, "%f[%w]wt%s+b%f[%W]") ~= nil
     local hasSShort = string_find(lower, "^%s*s%s*>") ~= nil or string_find(lower, "%s+s%s*>") ~= nil
+        or string_find(lower, "%f[%w]wt%s+s%f[%W]") ~= nil
+    local hasTShort = string_find(lower, "%f[%w]wt%s+t%f[%W]") ~= nil
+    local hasLFWShort = string_find(lower, "%f[%w]lf%s+w%f[%W]") ~= nil
+    local hasLFMShort = string_find(lower, "%f[%w]lf%s+m%f[%W]") ~= nil
     if hasBShort then
         structFeats["__wtb_short"] = true
         if not tokenSet["wtb"] then
@@ -327,27 +333,116 @@ function Normalize.Analyze(rawText, sender, channelBase, guid, overrideClass)
             table_insert(tokens, "wts")
         end
     end
+    if hasTShort and not tokenSet["wtt"] then
+        tokenSet["wtt"] = true
+        table_insert(tokens, "wtt")
+    end
+    if hasLFWShort and not tokenSet["lfw"] then
+        tokenSet["lfw"] = true
+        table_insert(tokens, "lfw")
+    end
+    if hasLFMShort then
+        isLFM = true
+        if not tokenSet["lfm"] then
+            tokenSet["lfm"] = true
+            table_insert(tokens, "lfm")
+        end
+    end
 
     -- Ad-vs-Conversation signals (protects normal questions/chatter in Silence mode)
     local trimmedPlain = string_match(plainText or "", "^%s*(.-)%s*$") or ""
     if string_sub(trimmedPlain, -1) == "?" then
         structFeats["__ends_question"] = true
     end
-    if hasBShort or hasSShort or isLFM
+    if hasBShort or hasSShort or hasTShort or hasLFWShort or isLFM
         or string_find(lower, "%f[%w]wts%f[%W]")
         or string_find(lower, "%f[%w]wtb%f[%W]")
         or string_find(lower, "%f[%w]wtt%f[%W]")
         or string_find(lower, "%f[%w]lfw%f[%W]")
         or string_find(lower, "%f[%w]lf%s+")
+        or string_find(lower, "%f[%w]looking%s+for%s+more%f[%W]")
+        or string_find(lower, "%f[%w]looking%s+for%s+members%f[%W]")
+        or string_find(lower, "%f[%w]looking%s+for%s+raiders%f[%W]")
+        or string_find(lower, "%f[%w]looking%s+for%s+players%f[%W]")
+        or string_find(lower, "%f[%w]looking%s+for%s+a?n?%s*enchanter%f[%W]")
+        or string_find(lower, "%f[%w]looking%s+for%s+a?n?%s*rogue%f[%W]")
+        or string_find(lower, "%f[%w]looking%s+for%s+a?n?%s*lockpicker%f[%W]")
+        or string_find(lower, "%f[%w]looking%s+for%s+a?n?%s*crafter%f[%W]")
+        or string_find(lower, "%f[%w]looking%s+for%s+a?n?%s*summon")
+        or string_find(lower, "%f[%w]looking%s+for%s+a?n?%s*portal")
         or string_find(lower, "%f[%w]for%s+hire%f[%W]")
         or string_find(lower, "%f[%w]recruiting%f[%W]") then
         structFeats["__has_ad_prefix"] = true
     end
+    if string_find(lower, "^%s*need%s+") then
+        structFeats["__starts_need"] = true
+    end
+    -- Profession / enchant menu lists: >= 2 "+N" stat values (e.g. "+4 Stats, +15 Agi") or >= 2 "/" or "|" list dividers
+    local plusCount = 0
+    for _ in string_gmatch(lower, "%+%s*%d+") do
+        plusCount = plusCount + 1
+        if plusCount >= 2 then break end
+    end
+    local sepCount = 0
+    for _ in string_gmatch(plainText or "", "[/|]") do
+        sepCount = sepCount + 1
+        if sepCount >= 2 then break end
+    end
+    if plusCount >= 2 or sepCount >= 2 then
+        structFeats["__has_menu_list"] = true
+    end
+    -- City/hub location callout typical of enchanters, lockpickers, crafters, summoners ("@ SW", "in Stormwind", "SW AH")
+    if string_find(plainText or "", "%s@%s*")
+        or string_find(lower, "%f[%w]in%s+sw%f[%W]")
+        or string_find(lower, "%f[%w]in%s+if%f[%W]")
+        or string_find(lower, "%f[%w]in%s+org%f[%W]")
+        or string_find(lower, "%f[%w]in%s+uc%f[%W]")
+        or string_find(lower, "%f[%w]in%s+tb%f[%W]")
+        or string_find(lower, "%f[%w]in%s+darn%f[%W]")
+        or string_find(lower, "%f[%w]in%s+stormwind%f[%W]")
+        or string_find(lower, "%f[%w]in%s+ironforge%f[%W]")
+        or string_find(lower, "%f[%w]in%s+orgrimmar%f[%W]")
+        or string_find(lower, "%f[%w]in%s+undercity%f[%W]")
+        or string_find(lower, "%f[%w]in%s+darnassus%f[%W]")
+        or string_find(lower, "%f[%w]sw%s+ah%f[%W]")
+        or string_find(lower, "%f[%w]sw%s+bank%f[%W]")
+        or string_find(lower, "%f[%w]if%s+ah%f[%W]")
+        or string_find(lower, "%f[%w]if%s+bridge%f[%W]")
+        or string_find(lower, "%f[%w]org%s+ah%f[%W]")
+        or string_find(lower, "%f[%w]org%s+bank%f[%W]")
+        or string_find(lower, "%f[%w]stormwind%s+ah%f[%W]")
+        or string_find(lower, "%f[%w]stormwind%s+bank%f[%W]")
+        or string_find(lower, "%f[%w]ironforge%s+ah%f[%W]")
+        or string_find(lower, "%f[%w]ironforge%s+bridge%f[%W]") then
+        structFeats["__has_city_loc"] = true
+    end
+    if string_find(lower, "%f[%w]anyone%s+have%s+") or string_find(lower, "%f[%w]anyone%s+can%s+do%s+")
+        or string_find(lower, "%f[%w]anyone%s+doing%s+") or string_find(lower, "%f[%w]any%s+enchanters?%f[%W]") then
+        if string_find(lower, "%f[%w]enchant") or string_find(lower, "%f[%w]ench%f[%W]")
+            or string_find(lower, "%f[%w]crusader%f[%W]") or string_find(lower, "%f[%w]spellpower%f[%W]")
+            or string_find(lower, "%f[%w]lockpick") or string_find(lower, "%f[%w]portal%f[%W]")
+            or string_find(lower, "%f[%w]summon") then
+            structFeats["__seek_service_cta"] = true
+        end
+    end
+    if string_find(lower, "%f[%w]need%s+a%s+guild%f[%W]")
+        or string_find(lower, "%f[%w]looking%s+for%s+a%s+guild%f[%W]")
+        or string_find(lower, "%f[%w]lf%s+a?%s*guild%f[%W]")
+        or string_find(lower, "%f[%w]need%s+a%s+home%f[%W]") then
+        structFeats["__guild_recruit_cta"] = true
+    end
     if string_find(lower, "/w%f[%W]")
         or string_find(lower, "%f[%w]pst%f[%W]")
         or string_find(lower, "%f[%w]whisper%f[%W]")
+        or string_find(lower, "%f[%w]whisp%f[%W]")
         or string_find(lower, "%f[%w]inv%f[%W]")
-        or string_find(lower, "%f[%w]pm%s+me%f[%W]") then
+        or string_find(lower, "%f[%w]pm%s+me%f[%W]")
+        or string_find(lower, "%f[%w]msg%s+me%f[%W]")
+        or string_find(lower, "%f[%w]msg%s+for%f[%W]")
+        or string_find(lower, "%f[%w]message%s+me%f[%W]")
+        or string_find(lower, "%f[%w]message%s+for%f[%W]")
+        or string_find(lower, "%f[%w]for%s+more%s+info")
+        or string_find(lower, "%f[%w]for%s+info%f[%W]") then
         structFeats["__has_whisper_cta"] = true
     end
     if hasGold

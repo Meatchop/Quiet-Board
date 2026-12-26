@@ -147,7 +147,7 @@ function SettingsUI.Init()
 
     last = AddCheckbox(content, last, "Exempt Party & Raid members", nil,
         function() return QB.db.exemptGroup end, function(v) QB.db.exemptGroup = v end, 0, -8)
-    last = AddCheckbox(content, last, "Exempt Guild members", nil,
+    last = AddCheckbox(content, last, "Exempt Guild members in public channels (Guild chat is never filtered)", nil,
         function() return QB.db.exemptGuild end, function(v) QB.db.exemptGuild = v end)
     last = AddCheckbox(content, last, "Exempt Friends", nil,
         function() return QB.db.exemptFriends end, function(v) QB.db.exemptFriends = v end)

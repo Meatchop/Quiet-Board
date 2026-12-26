@@ -2,7 +2,7 @@ local ADDON_NAME, QB = ...
 _G.QuietBoard = QB
 
 QB.ADDON_NAME = ADDON_NAME
-QB.VERSION = "1.2.1"
+QB.VERSION = "1.2.2"
 
 -- Native WoW Keybindings UI localization globals (used by Bindings.xml)
 _G.BINDING_HEADER_QUIETBOARD = "QuietBoard"
@@ -373,7 +373,7 @@ end
 ---------------------------------------------------------------------------
 
 QB.DEFAULTS = {
-    version = 1,
+    version = 2,
     paused = false,
     dedupeCooldown = 600,          -- 10 minutes
     semanticThreshold = 0.86,      -- 24d embedding cosine similarity threshold
@@ -385,7 +385,7 @@ QB.DEFAULTS = {
     crossAltDedupe = true,         -- group multi-alt syndicate ads
     crossAltWindow = 90,           -- seconds for cross-alt dedupe
     exemptGroup = true,
-    exemptGuild = true,
+    exemptGuild = false,           -- /g is never hooked; don't exempt guildmates' Trade spam by default
     exemptFriends = true,
     channels = {
         CHANNEL = true,
@@ -444,6 +444,11 @@ function SafeAPI.InitDB()
     if type(_G.QuietBoardDB) ~= "table" then
         _G.QuietBoardDB = {}
     end
+    local prevVer = tonumber(_G.QuietBoardDB.version) or 0
     QB.db = CopyDefaults(_G.QuietBoardDB, QB.DEFAULTS)
+    if prevVer > 0 and prevVer < 2 then
+        QB.db.exemptGuild = false
+        QB.db.version = 2
+    end
     return QB.db
 end

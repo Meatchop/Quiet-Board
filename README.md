@@ -6,7 +6,7 @@ Party, Raid, Guild, Officer, Instance, and Whisper chat are **never** touched â€
 
 ---
 
-## Features (`v1.2.1`)
+## Features (`v1.2.2`)
 
 * **100% Native Blizzard UI (`16001` FrameXML)**
   * Built directly on Blizzard's `PortraitFrameTemplate`, `ShowUIPanel` docking, `SearchBoxTemplate`, `WowStyle1DropdownTemplate`, `WowStyle1FilterDropdownTemplate`, `InsetFrameTemplate`, `WowScrollBoxList` + `MinimalScrollBar`, hanging `PanelTabButtonTemplate` tabs (`Browse`, `Raids`, `Dungeons`, `Services`, `Guilds`, `Filters`), and `MenuUtil.CreateContextMenu` right-click menus.
