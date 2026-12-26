@@ -6,7 +6,7 @@ Party, Raid, Guild, Officer, Instance, and Whisper chat are **never** touched â€
 
 ---
 
-## Features (`v1.2.2`)
+## Features (`v1.3.0`)
 
 * **100% Native Blizzard UI (`16001` FrameXML)**
   * Built directly on Blizzard's `PortraitFrameTemplate`, `ShowUIPanel` docking, `SearchBoxTemplate`, `WowStyle1DropdownTemplate`, `WowStyle1FilterDropdownTemplate`, `InsetFrameTemplate`, `WowScrollBoxList` + `MinimalScrollBar`, hanging `PanelTabButtonTemplate` tabs (`Browse`, `Raids`, `Dungeons`, `Services`, `Guilds`, `Filters`), and `MenuUtil.CreateContextMenu` right-click menus.
@@ -25,6 +25,7 @@ Party, Raid, Guild, Officer, Instance, and Whisper chat are **never** touched â€
   * **PvP & Battlegrounds:** Dedicated semantic category and filters for **Warsong Gulch**, **Arathi Basin**, Forever's **Darkspear Islands**, **Alterac Valley**, and **World PvP / Arena**.
   * **Services & Trade:** Separates paid Tank/Healer services from unpaid dungeon LFM, plus Summons & Portals, Forever Enchanting (`2H Spellblasting`, `Insight`, `Neck Enchants`, `Crusader`), Lockboxes, Professions, World Buffs & Layers, and Trade (`WTS`/`WTB`/`B>`/`S>`).
   * **Guild Recruitment:** Extracts `<Guild Name>` tags (safely ignoring summon bot brackets like `<SUMMON TANARIS 2G>`) with Casual / Semi-HC / Hardcore / PvP filters.
+  * **Multilingual Support (All 10 WoW Forever Locales):** Pure-Lua UTF-8 accent/Cyrillic folding, Cyrillic prefix stems, CJK/Hangul bigrams, language-agnostic profession link IDs, and localized Forever dungeon/raid/BG names across English, German, French, Spanish, Portuguese, Italian, Russian, Korean, and Simplified/Traditional Chinese.
   * **Watchlist Alerts & Offline Trainer:** Pin custom Watchlist alerts in Options â†’ AddOns, and optionally retrain `Data/SemanticModel.lua` offline with `Tools/train_model.py`.
 
 ---

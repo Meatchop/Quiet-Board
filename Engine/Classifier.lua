@@ -104,6 +104,9 @@ end
 ---------------------------------------------------------------------------
 
 local function MatchPhrase(lower, phrase)
+    if string_find(phrase, "[\128-\255]") then
+        return string_find(lower, phrase, 1, true) ~= nil
+    end
     return string_find(lower, "%f[%w]" .. phrase .. "%f[%W]") ~= nil
 end
 
@@ -113,7 +116,12 @@ local function HasRaidGroupContext(analysis)
     if string_find(l, "%f[%w]raid%f[%W]") or string_find(l, "%f[%w]tank%f[%W]")
         or string_find(l, "%f[%w]heal") or string_find(l, "%f[%w]dps%f[%W]")
         or string_find(l, "%f[%w]pug%f[%W]") or string_find(l, "%f[%w]fresh%f[%W]")
-        or string_find(l, "%f[%w]spot%f[%W]") or string_find(l, "%f[%w]attuned%f[%W]") then
+        or string_find(l, "%f[%w]spot%f[%W]") or string_find(l, "%f[%w]attuned%f[%W]")
+        or string_find(l, "%f[%w]heiler%f[%W]") or string_find(l, "%f[%w]soigneur%f[%W]")
+        or string_find(l, "%f[%w]sanador%f[%W]") or string_find(l, "%f[%w]curandeiro%f[%W]")
+        or string_find(l, "рейд", 1, true) or string_find(l, "танк", 1, true) or string_find(l, "хил", 1, true)
+        or string_find(l, "공대", 1, true) or string_find(l, "탱커", 1, true) or string_find(l, "힐러", 1, true)
+        or string_find(l, "团本", 1, true) or string_find(l, "坦克", 1, true) or string_find(l, "治疗", 1, true) then
         return true
     end
     return false
@@ -199,7 +207,11 @@ local function HasPvPContext(analysis)
         or string_find(l, "%f[%w]hks%f[%W]") or string_find(l, "%f[%w]rank")
         or string_find(l, "%f[%w]r1[0-4]%f[%W]") or string_find(l, "%f[%w]lf%s+")
         or string_find(l, "%f[%w]heals?%f[%W]") or string_find(l, "%f[%w]healers?%f[%W]")
-        or string_find(l, "%f[%w]pst%f[%W]") or string_find(l, "/w%f[%W]") then
+        or string_find(l, "%f[%w]pst%f[%W]") or string_find(l, "/w%f[%W]")
+        or string_find(l, "%f[%w]schlachtfeld") or string_find(l, "%f[%w]champ%s+de%s+bataille")
+        or string_find(l, "%f[%w]campo%s+de%s+batalla") or string_find(l, "%f[%w]campo%s+de%s+batalha")
+        or string_find(l, "пвп", 1, true) or string_find(l, "бг", 1, true) or string_find(l, "примейд", 1, true)
+        or string_find(l, "전장", 1, true) or string_find(l, "战场", 1, true) or string_find(l, "戰場", 1, true) then
         return true
     end
     return false
@@ -250,15 +262,21 @@ end
 local function ExtractRoles(lower)
     local roles = {}
     if string_find(lower, "%f[%w]tanks?%f[%W]") or string_find(lower, "%f[%w]tanking%f[%W]")
-        or string_find(lower, "%f[%w]prot%f[%W]") or string_find(lower, "%f[%w]mt%f[%W]") or string_find(lower, "%f[%w]ot%f[%W]") then
+        or string_find(lower, "%f[%w]prot%f[%W]") or string_find(lower, "%f[%w]mt%f[%W]") or string_find(lower, "%f[%w]ot%f[%W]")
+        or string_find(lower, "танк", 1, true) or string_find(lower, "탱커", 1, true) or string_find(lower, "坦克", 1, true) then
         roles.tank = true
     end
     if string_find(lower, "%f[%w]heals?%f[%W]") or string_find(lower, "%f[%w]healers?%f[%W]")
         or string_find(lower, "%f[%w]healing%f[%W]") or string_find(lower, "%f[%w]resto%f[%W]")
-        or string_find(lower, "%f[%w]holy%f[%W]") or string_find(lower, "%f[%w]disc%f[%W]") then
+        or string_find(lower, "%f[%w]holy%f[%W]") or string_find(lower, "%f[%w]disc%f[%W]")
+        or string_find(lower, "%f[%w]heiler%f[%W]") or string_find(lower, "%f[%w]soigneur%f[%W]")
+        or string_find(lower, "%f[%w]sanador%f[%W]") or string_find(lower, "%f[%w]curandeiro%f[%W]")
+        or string_find(lower, "хил", 1, true) or string_find(lower, "힐러", 1, true)
+        or string_find(lower, "治疗", 1, true) or string_find(lower, "治療", 1, true) then
         roles.heal = true
     end
-    if string_find(lower, "%f[%w]dps%f[%W]") or string_find(lower, "%f[%w]ranged%f[%W]") or string_find(lower, "%f[%w]melee%f[%W]") then
+    if string_find(lower, "%f[%w]dps%f[%W]") or string_find(lower, "%f[%w]ranged%f[%W]") or string_find(lower, "%f[%w]melee%f[%W]")
+        or string_find(lower, "дд", 1, true) or string_find(lower, "딜러", 1, true) or string_find(lower, "输出", 1, true) then
         roles.dps = true
     end
     return roles
@@ -268,15 +286,18 @@ local function ExtractGuildVibe(lower)
     local vibes = {}
     if string_find(lower, "%f[%w]casual%f[%W]") or string_find(lower, "%f[%w]social%f[%W]")
         or string_find(lower, "%f[%w]leveling%f[%W]") or string_find(lower, "%f[%w]friendly%f[%W]")
-        or string_find(lower, "%f[%w]chill%f[%W]") then
+        or string_find(lower, "%f[%w]chill%f[%W]") or string_find(lower, "%f[%w]familie")
+        or string_find(lower, "казуал", 1, true) or string_find(lower, "休闲", 1, true) or string_find(lower, "친목", 1, true) then
         vibes.casual = true
     end
     if string_find(lower, "semi[%s%-]?hc") or string_find(lower, "semi[%s%-]?hardcore") then
         vibes.semihc = true
-    elseif string_find(lower, "%f[%w]hardcore%f[%W]") or string_find(lower, "%f[%w]hc%f[%W]") or string_find(lower, "%f[%w]speedrun") then
+    elseif string_find(lower, "%f[%w]hardcore%f[%W]") or string_find(lower, "%f[%w]hc%f[%W]") or string_find(lower, "%f[%w]speedrun")
+        or string_find(lower, "хардкор", 1, true) or string_find(lower, "硬核", 1, true) then
         vibes.hardcore = true
     end
-    if string_find(lower, "%f[%w]pvp%f[%W]") or string_find(lower, "%f[%w]premade") or string_find(lower, "%f[%w]bg%f[%W]") then
+    if string_find(lower, "%f[%w]pvp%f[%W]") or string_find(lower, "%f[%w]premade") or string_find(lower, "%f[%w]bg%f[%W]")
+        or string_find(lower, "пвп", 1, true) or string_find(lower, "전장", 1, true) or string_find(lower, "战场", 1, true) then
         vibes.pvp = true
     end
     return vibes
@@ -285,9 +306,17 @@ end
 local function ExtractSummonSub(lower, senderClass)
     local isSummon = string_find(lower, "summ") ~= nil or string_find(lower, "%f[%w]taxi%f[%W]") ~= nil
         or string_find(lower, "%f[%w]clickers?%f[%W]") ~= nil or string_find(lower, "%f[%w]wuber%f[%W]") ~= nil
+        or string_find(lower, "beschwor") ~= nil or string_find(lower, "invoc") ~= nil
+        or string_find(lower, "сумм", 1, true) ~= nil or string_find(lower, "призыв", 1, true) ~= nil
+        or string_find(lower, "소환", 1, true) ~= nil or string_find(lower, "拉人", 1, true) ~= nil
+        or string_find(lower, "飞机", 1, true) ~= nil or string_find(lower, "飛機", 1, true) ~= nil
     local isPortal = string_find(lower, "%f[%w]ports?%f[%W]") ~= nil or string_find(lower, "%f[%w]portals?%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]portail") ~= nil or string_find(lower, "%f[%w]portale") ~= nil
         or string_find(lower, "%f[%w]water%f[%W]") ~= nil or string_find(lower, "%f[%w]food%f[%W]") ~= nil
         or string_find(lower, "%f[%w]teleport%f[%W]") ~= nil
+        or string_find(lower, "портал", 1, true) ~= nil or string_find(lower, "порт ", 1, true) ~= nil
+        or string_find(lower, "포탈", 1, true) ~= nil or string_find(lower, "开门", 1, true) ~= nil
+        or string_find(lower, "開門", 1, true) ~= nil or string_find(lower, "传送门", 1, true) ~= nil
     if not isSummon and not isPortal then
         if senderClass == "WARLOCK" then isSummon = true
         elseif senderClass == "MAGE" then isPortal = true end
@@ -297,9 +326,24 @@ end
 
 local function ExtractBuffSub(lower)
     local isLayer = string_find(lower, "%f[%w]layers?%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]ebene%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]couche%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]capa%f[%W]") ~= nil
+        or string_find(lower, "слой", 1, true) ~= nil
+        or string_find(lower, "слоя", 1, true) ~= nil
+        or string_find(lower, "위상", 1, true) ~= nil
+        or string_find(lower, "位面", 1, true) ~= nil
     local isWBuff = string_find(lower, "%f[%w]wbuffs?%f[%W]") ~= nil
         or string_find(lower, "world%s+buff") ~= nil
         or string_find(lower, "%f[%w]head%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]kopf%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]tete%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]cabeza%f[%W]") ~= nil
+        or string_find(lower, "голов", 1, true) ~= nil
+        or string_find(lower, "баф", 1, true) ~= nil
+        or string_find(lower, "龙头", 1, true) ~= nil
+        or string_find(lower, "龍頭", 1, true) ~= nil
+        or string_find(lower, "세계버프", 1, true) ~= nil
         or string_find(lower, "%f[%w]rend%f[%W]") ~= nil
         or string_find(lower, "%f[%w]wcb%f[%W]") ~= nil
         or string_find(lower, "%f[%w]songflower%f[%W]") ~= nil
@@ -669,20 +713,20 @@ end
 
 function Classifier.SemanticSearchScore(query, entry)
     if not query or query == "" then return 1.0 end
-    local qLower = string_lower(query)
+    local qLower = QB.Normalize.Utf8Fold(query)
     local plainLower = entry.result and entry.result.analysis and entry.result.analysis.lower or ""
     local senderLower = entry.senderKey or ""
-    local guildLower = entry.guildTag and string_lower(entry.guildTag) or ""
+    local guildLower = entry.guildTag and QB.Normalize.Utf8Fold(entry.guildTag) or ""
 
     -- 1. Direct substring match (highest priority)
     if plainLower:find(qLower, 1, true) or senderLower:find(qLower, 1, true) or guildLower:find(qLower, 1, true) then
         return 1.0
     end
 
-    -- 2. All query words matched directly
+    -- 2. All query words matched directly (UTF-8 aware)
     local qTokens = {}
     local allWordsHit = true
-    for w in string.gmatch(qLower, "[%w]+") do
+    for w in string.gmatch(qLower, "[%w\128-\255]+") do
         table_insert(qTokens, w)
         if not plainLower:find(w, 1, true) and not senderLower:find(w, 1, true) then
             allWordsHit = false
