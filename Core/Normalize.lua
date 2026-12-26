@@ -88,15 +88,34 @@ end
 -- Syntactic primitive extractors
 ---------------------------------------------------------------------------
 
+local NON_GUILD_AD_WORDS = {
+    summon = true, summons = true, summ = true, summs = true,
+    portal = true, portals = true, port = true, ports = true,
+    wts = true, wtb = true, wtt = true, lfm = true, lfg = true, lfw = true,
+    enchant = true, enchanting = true, lockbox = true, lockboxes = true,
+    boost = true, boosts = true, layer = true, inv = true, auto = true,
+}
+
 function Normalize.ExtractGuildTag(text)
     if not text then return nil end
     -- Require multi-letter alphabetic start so MS>OS or <3 doesn't match
-    for candidate in string_gmatch(text, "<([A-Za-z][A-Za-z '%-][A-Za-z '%-]-)>") do
+    for candidate in string_gmatch(text, "<([A-Za-z][A-Za-z0-9 '%-][A-Za-z0-9 '%-]-)>") do
         local trimmed = string_match(candidate, "^%s*(.-)%s*$")
         if trimmed and #trimmed >= 2 and #trimmed <= 30 then
             local lower = string_lower(trimmed)
-            -- Guard against common non-guild angle phrases
-            if lower ~= "ms" and lower ~= "os" and lower ~= "hr" and lower ~= "sr" then
+            -- Guard against common non-guild angle phrases and summon/trade bots like <SUMMON TANARIS 2G>
+            local rejected = (lower == "ms" or lower == "os" or lower == "hr" or lower == "sr")
+                or (string_find(lower, "%d+%s*g%f[%W]") ~= nil)
+                or (string_find(lower, "%d+%s*gold") ~= nil)
+            if not rejected then
+                for w in string_gmatch(lower, "[%w]+") do
+                    if NON_GUILD_AD_WORDS[w] then
+                        rejected = true
+                        break
+                    end
+                end
+            end
+            if not rejected then
                 return trimmed
             end
         end
@@ -291,6 +310,21 @@ function Normalize.Analyze(rawText, sender, channelBase, guid, overrideClass)
 
     -- Structured semantic feature flags fed directly into linear classifier
     local structFeats = {}
+    -- Detect Forever/Classic trade shorthand: "B> Item 400g" (WTB) and "S> Item" (WTS)
+    if string_find(lower, "^%s*b%s*>") or string_find(lower, "%s+b%s*>") then
+        structFeats["__wtb_short"] = true
+        if not tokenSet["wtb"] then
+            tokenSet["wtb"] = true
+            table_insert(tokens, "wtb")
+        end
+    end
+    if string_find(lower, "^%s*s%s*>") or string_find(lower, "%s+s%s*>") then
+        structFeats["__wts_short"] = true
+        if not tokenSet["wts"] then
+            tokenSet["wts"] = true
+            table_insert(tokens, "wts")
+        end
+    end
     if senderClass then structFeats["__class_" .. string_lower(senderClass)] = true end
     if guildTag then structFeats["__guild_tag"] = true end
     if hasGold then structFeats["__has_gold"] = true end

@@ -2,7 +2,11 @@ local ADDON_NAME, QB = ...
 _G.QuietBoard = QB
 
 QB.ADDON_NAME = ADDON_NAME
-QB.VERSION = "1.0.0"
+QB.VERSION = "1.1.0"
+
+-- Native WoW Keybindings UI localization globals (used by Bindings.xml)
+_G.BINDING_HEADER_QUIETBOARD = "QuietBoard"
+_G.BINDING_NAME_QUIETBOARD_TOGGLE = "Toggle Bulletin Board"
 
 local SafeAPI = {}
 QB.SafeAPI = SafeAPI
@@ -70,8 +74,10 @@ end
 function SafeAPI.ShortName(name)
     local s = SafeAPI.PlainStr(name)
     if not s then return nil end
-    local short = string_match(s, "^([^%-]+)")
-    return short or s
+    local short = string_match(s, "^([^%-]+)") or s
+    -- Trim outer whitespace while preserving internal spaces (e.g. "Carrot Pipwhistle")
+    short = string_match(short, "^%s*(.-)%s*$")
+    return (short and short ~= "") and short or nil
 end
 
 function SafeAPI.SenderKey(name)
@@ -155,26 +161,47 @@ function SafeAPI.AddChatFilter(event, fn)
 end
 
 function SafeAPI.OpenWhisper(sender, prefillText)
-    local target = SafeAPI.PlainStr(sender)
+    local target = SafeAPI.ShortName(sender) or SafeAPI.PlainStr(sender)
     if not target then return end
-    local text = "/w " .. target .. " " .. (prefillText or "")
     local cfu = _G.ChatFrameUtil
     if prefillText and prefillText ~= "" then
-        if type(_G.ChatFrame_OpenChat) == "function" then
-            pcall(_G.ChatFrame_OpenChat, text)
-            return
-        elseif cfu and type(cfu.OpenChat) == "function" then
-            pcall(cfu.OpenChat, text)
+        local text = "/w " .. target .. " " .. prefillText
+        local openFn = (type(cfu) == "table" and cfu.OpenChat) or _G.ChatFrame_OpenChat
+        if type(openFn) == "function" then
+            if _G.C_Timer and _G.C_Timer.After then
+                _G.C_Timer.After(0, function() pcall(openFn, text, _G.DEFAULT_CHAT_FRAME) end)
+            else
+                pcall(openFn, text, _G.DEFAULT_CHAT_FRAME)
+            end
             return
         end
     end
-    if cfu and type(cfu.SendTell) == "function" then
+    -- SendTell handles two-word Forever character names with spaces cleanly
+    if type(cfu) == "table" and type(cfu.SendTell) == "function" then
         pcall(cfu.SendTell, target)
     elseif type(_G.ChatFrame_SendTell) == "function" then
         pcall(_G.ChatFrame_SendTell, target)
     elseif type(_G.ChatFrame_OpenChat) == "function" then
-        pcall(_G.ChatFrame_OpenChat, text)
+        pcall(_G.ChatFrame_OpenChat, "/w " .. target .. " ")
     end
+end
+
+function SafeAPI.PlaySound(kitKey, fallbackId)
+    if type(_G.PlaySound) ~= "function" then return end
+    local id = (_G.SOUNDKIT and _G.SOUNDKIT[kitKey]) or fallbackId
+    if id then pcall(_G.PlaySound, id) end
+end
+
+function SafeAPI.FormatAge(seconds)
+    if not seconds or seconds < 0 then return "0s" end
+    if seconds < 60 then
+        return string.format("%ds", math.floor(seconds))
+    end
+    local mins = math.floor(seconds / 60)
+    if mins < 60 then
+        return string.format("%dm", mins)
+    end
+    return string.format("%dh", math.floor(mins / 60))
 end
 
 function SafeAPI.InvitePlayer(sender)
@@ -389,7 +416,7 @@ QB.DEFAULTS = {
     watchlistSound = true,
     captureSamples = false,        -- optional passive logger for Tools/train_model.py
     capturedSamples = {},
-    minimap = { hide = false, angle = 2.35 },
+    minimap = { hide = true, angle = 2.35 },
     window = { point = "CENTER", x = 0, y = 40, width = 820, height = 520 },
     toastPos = { point = "TOP", x = 0, y = -110 },
 }

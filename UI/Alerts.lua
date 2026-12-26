@@ -8,7 +8,31 @@ local minimapBtn = nil
 local toastHideAt = 0
 
 ---------------------------------------------------------------------------
--- Watchlist Sniper Toast Notification
+-- Native Addon Compartment Handlers (Referenced by QuietBoard.toc)
+---------------------------------------------------------------------------
+
+function _G.QuietBoard_OnAddonCompartmentClick(_, buttonName)
+    if buttonName == "RightButton" then
+        if QB.Settings and QB.Settings.Open then QB.Settings.Open() end
+    else
+        if QB.Window and QB.Window.Toggle then QB.Window.Toggle() end
+    end
+end
+
+function _G.QuietBoard_OnAddonCompartmentEnter(_, menuButtonFrame)
+    GameTooltip:SetOwner(menuButtonFrame, "ANCHOR_LEFT")
+    GameTooltip:AddLine("Bulletin Board", 1, 0.82, 0)
+    GameTooltip:AddLine(string.format("%d active listings", #QB.Store.entryList), 1, 1, 1)
+    GameTooltip:AddLine("Left-click: Open  |  Right-click: Options", 0.7, 0.7, 0.7)
+    GameTooltip:Show()
+end
+
+function _G.QuietBoard_OnAddonCompartmentLeave()
+    GameTooltip:Hide()
+end
+
+---------------------------------------------------------------------------
+-- Native Blizzard DialogBox Watchlist Toast Notification
 ---------------------------------------------------------------------------
 
 local function EnsureToast()
@@ -16,7 +40,7 @@ local function EnsureToast()
     local pos = (QB.db and QB.db.toastPos) or QB.DEFAULTS.toastPos
 
     local f = CreateFrame("Frame", "QuietBoardWatchToast", UIParent, QB.SafeAPI.BackdropTemplate())
-    f:SetSize(380, 68)
+    f:SetSize(380, 76)
     f:SetPoint(pos.point or "TOP", UIParent, pos.point or "TOP", pos.x or 0, pos.y or -110)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
@@ -30,23 +54,38 @@ local function EnsureToast()
             QB.db.toastPos.point, QB.db.toastPos.x, QB.db.toastPos.y = pt, math.floor(x), math.floor(y)
         end
     end)
-    QB.Theme.ApplyBackdrop(f, { 0.08, 0.11, 0.14, 0.96 }, QB.Theme.COLORS.accent)
+
+    if f.SetBackdrop then
+        f:SetBackdrop({
+            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+            tile = true, tileSize = 32, edgeSize = 24,
+            insets = { left = 6, right = 6, top = 6, bottom = 6 },
+        })
+    end
+
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetSize(24, 24)
+    close:SetPoint("TOPRIGHT", -2, -2)
+    close:SetScript("OnClick", function() f:Hide() end)
 
     local hdr = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    hdr:SetPoint("TOPLEFT", 10, -8)
-    hdr:SetPoint("RIGHT", -80, 0)
+    hdr:SetPoint("TOPLEFT", 12, -10)
+    hdr:SetPoint("RIGHT", -92, 0)
     hdr:SetJustifyH("LEFT")
     f.headerText = hdr
 
     local body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    body:SetPoint("TOPLEFT", 10, -24)
-    body:SetPoint("BOTTOMRIGHT", -76, 8)
+    body:SetPoint("TOPLEFT", 12, -26)
+    body:SetPoint("BOTTOMRIGHT", -92, 10)
     body:SetJustifyH("LEFT")
     body:SetJustifyV("TOP")
     f.bodyText = body
 
-    local wBtn = QB.Theme.CreateButton(f, 58, 22, "Whisper", 10)
-    wBtn:SetPoint("TOPRIGHT", -8, -12)
+    local wBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    wBtn:SetSize(74, 22)
+    wBtn:SetPoint("BOTTOMRIGHT", -12, 12)
+    wBtn:SetText("Whisper")
     wBtn:SetScript("OnClick", function()
         if f.entry then
             QB.SafeAPI.OpenWhisper(f.entry.sender)
@@ -54,10 +93,6 @@ local function EnsureToast()
             f:Hide()
         end
     end)
-
-    local dismiss = QB.Theme.CreateButton(f, 58, 18, "Dismiss", 9)
-    dismiss:SetPoint("TOP", wBtn, "BOTTOM", 0, -4)
-    dismiss:SetScript("OnClick", function() f:Hide() end)
 
     f:SetScript("OnUpdate", function(self)
         if toastHideAt > 0 and QB.SafeAPI.Now() >= toastHideAt then
@@ -75,20 +110,19 @@ function Alerts.ShowWatchToast(rule, entry)
     local f = EnsureToast()
     f.entry = entry
     local hex = QB.SafeAPI.GetClassHex(entry.senderClass)
-    f.headerText:SetText(string.format("|cFF66D9EFWatchlist:|r %s  —  |cFF%s%s|r",
-        rule.label or rule.text or "Match", hex, entry.senderShort))
+    f.headerText:SetText(string.format("|cFFFFD100%s|r — |cFF%s%s|r",
+        rule.label or rule.text or "Watchlist", hex, entry.senderShort))
     f.bodyText:SetText(entry.rawText or "")
     toastHideAt = QB.SafeAPI.Now() + 10
     f:Show()
 
-    if (rule.sound ~= false) and QB.db and QB.db.watchlistSound and type(_G.PlaySound) == "function" then
-        local soundId = (_G.SOUNDKIT and _G.SOUNDKIT.TELL_MESSAGE) or 3081
-        pcall(_G.PlaySound, soundId, "Master")
+    if (rule.sound ~= false) and QB.db and QB.db.watchlistSound then
+        QB.SafeAPI.PlaySound("TELL_MESSAGE", 3081)
     end
 end
 
 ---------------------------------------------------------------------------
--- Draggable Minimap Button with Live Listing Counter
+-- Opt-In Minimap Button (Hidden by default; Addon Compartment is default)
 ---------------------------------------------------------------------------
 
 local function PositionMinimapButton(btn, angle)
@@ -150,7 +184,7 @@ function Alerts.InitMinimapButton()
 
     b:SetScript("OnClick", function(_, button)
         if button == "RightButton" then
-            if QB.Settings and QB.Settings.Toggle then QB.Settings.Toggle() end
+            if QB.Settings and QB.Settings.Open then QB.Settings.Open() end
         else
             if QB.Window and QB.Window.Toggle then QB.Window.Toggle() end
         end
@@ -158,15 +192,14 @@ function Alerts.InitMinimapButton()
 
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("|cFF66D9EFQuietBoard|r  v" .. QB.VERSION)
-        GameTooltip:AddLine(string.format("Active listings: %d  ·  Blocked repeats: %d",
-            #QB.Store.entryList, QB.Store.blockedCount or 0), 0.85, 0.88, 0.92)
-        GameTooltip:AddLine("Left-click: Open listings (/qb)\nRight-click: Settings  ·  Drag: Move", 0.60, 0.65, 0.72)
+        GameTooltip:AddLine("Bulletin Board", 1, 0.82, 0)
+        GameTooltip:AddLine(string.format("%d active listings", #QB.Store.entryList), 1, 1, 1)
+        GameTooltip:AddLine("Left-click: Open  |  Right-click: Options", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    if dbMM.hide then b:Hide() end
+    if dbMM.hide ~= false then b:Hide() end
     minimapBtn = b
     Alerts.UpdateMinimapBadge()
 end
@@ -174,7 +207,7 @@ end
 function Alerts.UpdateMinimapBadge()
     if not minimapBtn or not minimapBtn.badge then return end
     local n = #QB.Store.entryList
-    minimapBtn.badge:SetText(n > 0 and ("|cFF66D9EF" .. tostring(n) .. "|r") or "")
+    minimapBtn.badge:SetText(n > 0 and tostring(n) or "")
 end
 
 function Alerts.SetMinimapVisible(visible)

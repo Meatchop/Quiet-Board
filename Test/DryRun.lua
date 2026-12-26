@@ -40,6 +40,17 @@ DryRun.FIXTURES = {
     { sender = "Buffcaller",  class = "PRIEST",  ch = "World",           msg = "Onyxia head dropping in Stormwind in 3 mins! Layer 2!" },
     -- Trade WTS
     { sender = "Goblinbank",  class = "ROGUE",   ch = "Trade",           msg = "WTS 4x Black Lotus and 10x Arcane Crystal, cheaper than AH, PST!" },
+    -- Real Live WoW Forever Trade Chat Fixtures (Spaced names, B>/S>, custom enchants, <SUMMON> brackets)
+    { sender = "Carrot Pipwhistle",     class = "MAGE",    ch = "Trade - English 6", msg = "[Enchanting] LFW @ SW!" },
+    { sender = "Platz One",             class = "MAGE",    ch = "Trade - English 6", msg = "Free, tips welcome! WTS IF 2 [Portal: Stormwind] + lvl 45 water & food. /w me 'inv' :)" },
+    { sender = "Bob Andy",              class = "WARRIOR", ch = "Trade - English 6", msg = "<Iron Oath> is a growing guild seeking casual and veteran players alike for WPVP, Battlegrounds, Dungeons and community. AUS/OCE-based - We have a relaxed vibe and are looking for the right people. All levels welcome! /w for more info" },
+    { sender = "Reckless Rage",         class = "WARRIOR", ch = "Trade - English 6", msg = "LF Rogue Ironforge [Thorium Lockbox]" },
+    { sender = "Icy Cake",              class = "HUNTER",  ch = "Trade - English 6", msg = "300 Dragonscale [Leatherworking] LFW [Leatherworking: Dawn Armor][Leatherworking: Timbermaw Tunic] and More! Tips Appreciated" },
+    { sender = "Actualgeekin Sortashi", class = "WARRIOR", ch = "Trade - English 6", msg = "wtb summon epl" },
+    { sender = "Mrs Deeli",             class = "WARLOCK", ch = "Trade - English 6", msg = "[PVP] {star}<SUMMON TANARIS{star}2G>{star} > inv < for auto > invite >" },
+    { sender = "Koality Healing",       class = "PRIEST",  ch = "Trade - English 6", msg = "[Enchanting] LFW CRUSADER | +4 CHEST | FIERY | Speed | 2H Spellblasting | 2H Agi | Insight | Rev | All Neck Enchants" },
+    { sender = "Crazze Light",          class = "PALADIN", ch = "Trade - English 6", msg = "B> Sageblade 400g" },
+    { sender = "Kanye Jr",              class = "ROGUE",   ch = "Trade - English 6", msg = "300 Lockpicking Opening All Boxes Free Stormwind" },
     -- Short casual reply (must NOT be hidden or spammed as ad)
     { sender = "CasualBob",   class = "HUNTER",  ch = "General",         msg = "thanks!" },
 }
@@ -96,6 +107,7 @@ boot:SetScript("OnEvent", function(_, event, arg1, arg2)
         QB.SafeAPI.RefreshAllRosters()
         QB.SafeAPI.RefreshSavedInstances()
         QB.Window.Build()
+        QB.Settings.Init()
         QB.Alerts.InitMinimapButton()
 
         if C_Timer and C_Timer.NewTicker and not pruneTicker then
@@ -129,7 +141,7 @@ SlashCmdList["QUIETBOARD"] = function(msg)
     if cmd == "" or cmd == "show" or cmd == "toggle" then
         QB.Window.Toggle()
     elseif cmd == "config" or cmd == "settings" or cmd == "opt" then
-        QB.Settings.Toggle()
+        QB.Settings.Open()
     elseif cmd == "test" or cmd == "sim" then
         DryRun.Run()
     elseif cmd == "pause" then

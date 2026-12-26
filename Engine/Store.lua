@@ -259,30 +259,92 @@ function Store.IsEntryRaidSaved(entry)
     return false
 end
 
--- filterState = { category = "all", sub = { [chipId] = true }, search = "", exclude = "" }
+function Store.FormatActivityLabel(entry)
+    if not entry then return "General" end
+    local res = entry.result
+    if not res then return "General" end
+
+    if res.raids and #res.raids > 0 and (entry.primary == "raids" or res.matched.raids) then
+        local r = QB.Data.RAID_BY_ID[res.raids[1]]
+        local base = (r and r.short) or "Raid"
+        local suffix = ""
+        if res.analysis and res.analysis.isUrgent and res.analysis.urgentLabel then
+            suffix = " · " .. res.analysis.urgentLabel
+        elseif res.analysis and res.analysis.lootRules and #res.analysis.lootRules > 0 then
+            suffix = " · " .. res.analysis.lootRules[1].label
+        end
+        if Store.IsEntryRaidSaved(entry) then
+            return base .. suffix .. " |cFFFF4040(Saved)|r"
+        end
+        return base .. suffix
+    end
+
+    if entry.primary == "services" or res.isPaidService then
+        local base = "Service"
+        if res.roles and res.roles.tank and res.roles.heal then base = "Tank / Heal Service"
+        elseif res.roles and res.roles.tank then base = "Tank Service"
+        elseif res.roles and res.roles.heal then base = "Healer Service" end
+        if res.intent == "SEEK" then return base .. " · Seeking" end
+        return base
+    end
+
+    if res.dungeons and #res.dungeons > 0 and (entry.primary == "dungeons" or res.matched.dungeons) then
+        local d = QB.Data.DUNGEON_BY_ID[res.dungeons[1]]
+        return (d and d.name) or "Dungeon"
+    end
+
+    if entry.primary == "guilds" then
+        local base = entry.guildTag and ("<" .. entry.guildTag .. ">") or "Guild"
+        local gv = res.guildVibes or {}
+        if gv.semihc then return base .. " · Semi-HC"
+        elseif gv.hardcore then return base .. " · Hardcore"
+        elseif gv.pvp then return base .. " · PvP"
+        elseif gv.casual then return base .. " · Casual" end
+        return base
+    end
+
+    if entry.primary == "summons" then
+        local base = (res.isPortal and not res.isSummon) and "Portals & Food" or "Summons"
+        if res.intent == "SEEK" then return base .. " · Seeking" end
+        return base
+    end
+
+    if entry.primary == "buffs" then
+        if res.isWBuff and res.isLayer then return "World Buff · Layer"
+        elseif res.isLayer then return "Layer Swap"
+        else return "World Buff" end
+    end
+
+    if entry.primary == "trade" then
+        if res.intent == "SEEK" then return "Trade · WTB"
+        elseif res.intent == "OFFER" then return "Trade · WTS"
+        else return "Trade" end
+    end
+
+    local catMeta = QB.Data.CATEGORY_BY_ID[entry.primary]
+    local label = (catMeta and catMeta.label) or "General"
+    if res.intent == "SEEK" and (entry.primary == "enchanting" or entry.primary == "lockboxes" or entry.primary == "crafting") then
+        return label .. " · Seeking"
+    end
+    return label
+end
+
 function Store.Query(filterState)
-    local cat = (filterState and filterState.category) or "all"
-    local sub = (filterState and filterState.sub) or {}
-    local search = (filterState and filterState.search) or ""
-    local exclude = (filterState and filterState.exclude) or ""
+    local fs = filterState or {}
+    local tab = fs.tab or "all"
+    local tabDef = QB.Data.NATIVE_TAB_BY_ID and QB.Data.NATIVE_TAB_BY_ID[tab]
+    local allowedCats = tabDef and tabDef.categories or nil
+    local subCat = fs.subCat or "all"
+    local raidId = fs.raidId or "all"
+    local intent = fs.intent or "all"
+    local svcRole = fs.svcRole or "all"
+    local summonSub = fs.summonSub or "all"
+    local guildVibe = fs.guildVibe or "all"
+    local search = fs.search or ""
+    local sortKey = fs.sortKey or "age"
+    local sortAsc = (fs.sortAsc ~= false)
 
     local playerLvl = QB.SafeAPI.GetPlayerLevel()
-    local excludeTerms = {}
-    if exclude ~= "" then
-        for ex in string_gmatch(string_lower(exclude), "[^,%s]+") do
-            if ex ~= "" then table_insert(excludeTerms, ex) end
-        end
-    end
-
-    -- Check if any raid-specific sub-chip is active (OR across selected raids)
-    local selectedRaids = {}
-    local hasRaidSub = false
-    for k, v in pairs(sub) do
-        if v and k:sub(1, 5) == "raid_" then
-            selectedRaids[k:sub(6)] = true
-            hasRaidSub = true
-        end
-    end
 
     local results = {}
     for i = 1, #Store.entryList do
@@ -290,49 +352,51 @@ function Store.Query(filterState)
         local res = e.result
         local pass = true
 
-        -- 1. Category match (multi-tag aware)
-        if cat ~= "all" then
-            if not (res and (res.matched[cat] or e.primary == cat)) then
+        -- 1. Bottom Tab group scope
+        if allowedCats then
+            local hit = allowedCats[e.primary] == true
+            if not hit and res and res.matched then
+                for cid in pairs(res.matched) do
+                    if allowedCats[cid] then hit = true; break end
+                end
+            end
+            if not hit then pass = false end
+        end
+
+        -- 2. Filter dropdown subtype category
+        if pass and subCat ~= "all" then
+            if not (res and (res.matched[subCat] or e.primary == subCat)) then
                 pass = false
             end
         end
 
-        -- 2. Exclude terms
-        if pass and #excludeTerms > 0 then
-            local lower = res and res.analysis and res.analysis.lower or ""
-            for j = 1, #excludeTerms do
-                if lower:find(excludeTerms[j], 1, true) then
-                    pass = false
-                    break
-                end
-            end
-        end
-
-        -- 3. Contextual sub-filters
+        -- 3. Contextual Filter dropdown rules
         if pass and res then
-            if sub.fav and not Store.IsFavorite(e.senderKey) then pass = false end
+            if fs.favOnly and not Store.IsFavorite(e.senderKey) then pass = false end
 
-            if pass and (sub.offer or sub.seek) then
-                local wantOffer = sub.offer and (res.intent == "OFFER")
-                local wantSeek  = sub.seek and (res.intent == "SEEK")
-                if not (wantOffer or wantSeek) then pass = false end
+            if pass and intent ~= "all" then
+                if res.intent ~= intent then pass = false end
             end
 
-            if pass and hasRaidSub then
-                local hit = false
-                for j = 1, #res.raids do
-                    if selectedRaids[res.raids[j]] then hit = true; break end
+            if pass and raidId ~= "all" then
+                if raidId == "dungeons_only" then
+                    if not (res.matched.dungeons or e.primary == "dungeons") then pass = false end
+                else
+                    local hit = false
+                    for j = 1, #(res.raids or {}) do
+                        if res.raids[j] == raidId then hit = true; break end
+                    end
+                    if not hit then pass = false end
                 end
-                if not hit then pass = false end
             end
 
-            if pass and sub.need_tank and not (res.roles and res.roles.tank) then pass = false end
-            if pass and sub.need_heal and not (res.roles and res.roles.heal) then pass = false end
-            if pass and sub.hide_hr and res.hasHR then pass = false end
-            if pass and sub.hide_saved and Store.IsEntryRaidSaved(e) then pass = false end
-            if pass and sub.hide_paid and res.isPaidService then pass = false end
+            if pass and fs.needTank and not (res.roles and res.roles.tank) then pass = false end
+            if pass and fs.needHeal and not (res.roles and res.roles.heal) then pass = false end
+            if pass and fs.hideHR and res.hasHR then pass = false end
+            if pass and fs.hideSaved and Store.IsEntryRaidSaved(e) then pass = false end
+            if pass and fs.hidePaid and res.isPaidService then pass = false end
 
-            if pass and sub.near_level then
+            if pass and fs.nearLevel then
                 if res.minLvl and res.maxLvl then
                     if playerLvl < (res.minLvl - 3) or playerLvl > (res.maxLvl + 4) then
                         pass = false
@@ -340,31 +404,19 @@ function Store.Query(filterState)
                 end
             end
 
-            if pass and (sub.svc_tank or sub.svc_heal) then
-                local wantT = sub.svc_tank and res.roles and res.roles.tank
-                local wantH = sub.svc_heal and res.roles and res.roles.heal
-                if not (wantT or wantH) then pass = false end
+            if pass and svcRole ~= "all" then
+                if svcRole == "tank" and not (res.roles and res.roles.tank) then pass = false end
+                if svcRole == "heal" and not (res.roles and res.roles.heal) then pass = false end
             end
 
-            if pass and (sub.sub_summon or sub.sub_portal) then
-                local wantS = sub.sub_summon and res.isSummon
-                local wantP = sub.sub_portal and res.isPortal
-                if not (wantS or wantP) then pass = false end
+            if pass and summonSub ~= "all" then
+                if summonSub == "summon" and not res.isSummon then pass = false end
+                if summonSub == "portal" and not res.isPortal then pass = false end
             end
 
-            if pass and (sub.sub_wbuff or sub.sub_layer) then
-                local wantW = sub.sub_wbuff and res.isWBuff
-                local wantL = sub.sub_layer and res.isLayer
-                if not (wantW or wantL) then pass = false end
-            end
-
-            if pass and (sub.vibe_casual or sub.vibe_semihc or sub.vibe_hardcore or sub.vibe_pvp) then
+            if pass and guildVibe ~= "all" then
                 local gv = res.guildVibes or {}
-                local hit = (sub.vibe_casual and gv.casual)
-                    or (sub.vibe_semihc and gv.semihc)
-                    or (sub.vibe_hardcore and gv.hardcore)
-                    or (sub.vibe_pvp and gv.pvp)
-                if not hit then pass = false end
+                if not gv[guildVibe] then pass = false end
             end
         end
 
@@ -378,17 +430,36 @@ function Store.Query(filterState)
         end
 
         if pass then
-            table_insert(results, { entry = e, searchScore = searchScore, fav = Store.IsFavorite(e.senderKey) })
+            table_insert(results, {
+                entry = e,
+                searchScore = searchScore,
+                fav = Store.IsFavorite(e.senderKey),
+                activity = Store.FormatActivityLabel(e),
+            })
         end
     end
 
-    -- Sort: Favorites first (unless searching), then search relevance, then newest lastSeen
     table_sort(results, function(a, b)
         if search ~= "" and math.abs(a.searchScore - b.searchScore) > 0.05 then
             return a.searchScore > b.searchScore
         end
-        if a.fav ~= b.fav then
+        if sortKey == "age" and a.fav ~= b.fav then
             return a.fav
+        end
+        if sortKey == "sender" then
+            if a.entry.senderKey ~= b.entry.senderKey then
+                if sortAsc then return a.entry.senderKey < b.entry.senderKey
+                else return a.entry.senderKey > b.entry.senderKey end
+            end
+        elseif sortKey == "activity" then
+            local la, lb = string_lower(a.activity), string_lower(b.activity)
+            if la ~= lb then
+                if sortAsc then return la < lb else return la > lb end
+            end
+        end
+        -- Default: newest first when sortAsc == true on age
+        if sortKey == "age" and not sortAsc then
+            return a.entry.lastSeen < b.entry.lastSeen
         end
         return a.entry.lastSeen > b.entry.lastSeen
     end)

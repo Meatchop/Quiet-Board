@@ -32,6 +32,25 @@ Data.SCORABLE_CATEGORIES = {
     "lockboxes", "crafting", "guilds", "buffs", "trade",
 }
 
+-- 4 Native Blizzard Hanging Bottom Tabs (PanelTabButtonTemplate)
+Data.NATIVE_TABS = {
+    { id = "all",      label = "Browse",   title = "Bulletin Board",    categories = nil },
+    { id = "groups",   label = "Groups",   title = "Raids & Dungeons",  categories = { raids = true, dungeons = true } },
+    { id = "services", label = "Services", title = "Services & Trade",  categories = { services = true, summons = true, enchanting = true, lockboxes = true, crafting = true, buffs = true, trade = true } },
+    { id = "guilds",   label = "Guilds",   title = "Guild Recruitment", categories = { guilds = true } },
+}
+
+Data.NATIVE_TAB_BY_ID = {}
+for i = 1, #Data.NATIVE_TABS do
+    Data.NATIVE_TAB_BY_ID[Data.NATIVE_TABS[i].id] = Data.NATIVE_TABS[i]
+end
+
+Data.POLICY_OPTIONS = {
+    { id = "DEDUPE",      label = "Show Once (Hide Repeats)" },
+    { id = "BOARD_ONLY",  label = "Board Only (Hide in Chat)" },
+    { id = "ALWAYS_SHOW", label = "Always Show in Chat" },
+}
+
 ---------------------------------------------------------------------------
 -- WoW Forever Raids (BigWigs_Forever / ForeverDungeonJournal)
 ---------------------------------------------------------------------------

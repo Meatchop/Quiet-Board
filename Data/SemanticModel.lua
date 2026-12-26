@@ -137,7 +137,8 @@ Model.weights = {
         ["water"] = 1.7, ["food"] = 1.3, ["mage_water"] = 2.6, ["mage_port"] = 2.8, ["mage_portal"] = 2.8,
         ["teleport"] = 1.8, ["wuber"] = 2.4,
         ["booty_bay"] = 1.3, ["bb"] = 0.9, ["felwood"] = 1.1, ["songflower"] = 0.8,
-        ["winterspring"] = 1.1, ["tanaris"] = 1.0, ["gadgetzan"] = 1.1, ["silithus"] = 1.1,
+        ["winterspring"] = 1.1, ["tanaris"] = 1.2, ["gadgetzan"] = 1.1, ["silithus"] = 1.1,
+        ["epl"] = 1.3, ["wpl"] = 1.3, ["darn"] = 1.0,
         ["stormwind"] = 0.8, ["ironforge"] = 0.8, ["darnassus"] = 0.9, ["orgrimmar"] = 0.8,
         ["undercity"] = 0.9, ["thunder_bluff"] = 0.9, ["tb"] = 0.7, ["uc"] = 0.8, ["sw"] = 0.6, ["if"] = 0.5, ["org"] = 0.6,
         ["__class_warlock"] = 0.75, ["__class_mage"] = 0.75, ["__has_gold"] = 0.5,
@@ -151,6 +152,8 @@ Model.weights = {
         ["__link_enchant"] = 3.4,
         ["crusader"] = 2.7, ["crus"] = 2.2, ["fiery"] = 2.5, ["lifestealing"] = 2.6,
         ["spellpower"] = 2.4, ["spell_power"] = 2.4, ["healing_power"] = 2.4,
+        ["spellblasting"] = 2.6, ["2h_spellblasting"] = 2.8, ["insight"] = 1.6, ["rev"] = 1.4,
+        ["neck_enchants"] = 2.6, ["4_chest"] = 2.2, ["2h_agi"] = 2.2, ["speed"] = 1.4,
         ["15_agi"] = 2.4, ["25_agi"] = 2.4, ["15agi"] = 2.4, ["25agi"] = 2.4,
         ["iron_counterweight"] = 1.2, ["glow"] = 1.7, ["weapon_glow"] = 2.5,
         ["bracer"] = 0.9, ["boots"] = 0.6, ["gloves"] = 0.6, ["cloak"] = 0.6, ["chest"] = 0.5,
@@ -164,6 +167,7 @@ Model.weights = {
         ["lockbox"] = 3.2, ["lockboxes"] = 3.2, ["junkbox"] = 3.1, ["junkboxes"] = 3.1,
         ["lockpick"] = 3.2, ["lockpicking"] = 3.2, ["lockpicker"] = 3.2, ["picklock"] = 3.1,
         ["open_box"] = 2.7, ["open_boxes"] = 2.7, ["opening_boxes"] = 2.8, ["opening_lockboxes"] = 3.2,
+        ["opening_all"] = 2.4, ["all_boxes"] = 2.6, ["thorium"] = 1.1,
         ["locked_box"] = 2.8, ["locked_chest"] = 2.6, ["strongbox"] = 2.6, ["footlocker"] = 2.4,
         ["box"] = 1.0, ["boxes"] = 1.4, ["lp"] = 1.6, ["rogue"] = 1.1,
         ["eternium"] = 1.2, ["thorium_lockbox"] = 3.2, ["mithril_lockbox"] = 3.2, ["iron_lockbox"] = 3.0,
@@ -176,6 +180,8 @@ Model.weights = {
         ["lfw"] = 1.5, ["craft"] = 2.2, ["crafting"] = 2.4, ["crafter"] = 2.4,
         ["blacksmith"] = 2.6, ["blacksmithing"] = 2.6, ["bs"] = 1.8,
         ["leatherworker"] = 2.6, ["leatherworking"] = 2.6, ["lw"] = 1.8,
+        ["dragonscale"] = 2.4, ["dawn_armor"] = 2.4, ["timbermaw_tunic"] = 2.4, ["timbermaw"] = 1.2,
+        ["armor"] = 0.6, ["tunic"] = 0.6,
         ["tailor"] = 2.6, ["tailoring"] = 2.6,
         ["alchemist"] = 2.6, ["alchemy"] = 2.6, ["alch"] = 2.2, ["transmute"] = 2.5, ["xmute"] = 2.5, ["arcanite"] = 1.8,
         ["engineer"] = 2.4, ["engineering"] = 2.4, ["engi"] = 2.0,
@@ -190,6 +196,9 @@ Model.weights = {
     guilds = {
         ["__guild_tag"] = 2.7, ["guild"] = 1.9, ["recruiting"] = 3.0, ["recruit"] = 2.4,
         ["recruitment"] = 2.8, ["is_recruiting"] = 3.2, ["now_recruiting"] = 3.2,
+        ["growing_guild"] = 3.0, ["seeking"] = 1.7, ["veteran"] = 1.1, ["wpvp"] = 1.6,
+        ["battlegrounds"] = 1.2, ["oce"] = 1.6, ["aus"] = 1.4, ["relaxed"] = 1.2, ["vibe"] = 1.2,
+        ["all_levels"] = 2.2, ["levels_welcome"] = 2.2, ["community"] = 1.3,
         ["members"] = 1.5, ["raiders"] = 1.6, ["roster"] = 2.1, ["core_spot"] = 2.4, ["core_spots"] = 2.4,
         ["raid_team"] = 2.3, ["raid_times"] = 2.3, ["raid_days"] = 2.3,
         ["leveling_guild"] = 3.0, ["casual_guild"] = 3.0, ["social_guild"] = 3.0,
@@ -215,6 +224,7 @@ Model.weights = {
 
     trade = {
         ["wts"] = 2.4, ["wtb"] = 2.4, ["wtt"] = 2.4, ["selling"] = 1.9, ["buying"] = 1.9,
+        ["__wtb_short"] = 2.4, ["__wts_short"] = 2.4,
         ["__link_item"] = 2.3, ["__chan_trade"] = 0.6, ["__has_gold"] = 0.8,
         ["cod"] = 1.8, ["ah"] = 1.5, ["cheap"] = 0.8, ["stack"] = 1.6, ["stacks"] = 1.6,
         ["bulk"] = 1.5, ["boe"] = 2.0, ["boes"] = 1.8, ["recipe"] = 1.8, ["pattern"] = 1.7,
@@ -233,14 +243,14 @@ Model.weights = {
 
 Model.intentWeights = {
     OFFER = {
-        ["wts"] = 3.0, ["lfw"] = 3.0, ["selling"] = 2.8, ["for_hire"] = 3.2, ["hire"] = 2.2,
+        ["wts"] = 3.0, ["__wts_short"] = 3.0, ["lfw"] = 3.0, ["selling"] = 2.8, ["for_hire"] = 3.2, ["hire"] = 2.2,
         ["offering"] = 2.4, ["opening"] = 2.0, ["summoning"] = 2.2, ["making"] = 1.5,
         ["your_mats"] = 2.2, ["my_mats"] = 2.0, ["tips"] = 1.6, ["tip"] = 1.2,
         ["free"] = 1.2, ["300"] = 1.0, ["clickers"] = 1.8, ["ready_now"] = 1.5,
         ["wtb"] = -3.0, ["lf"] = -1.5, ["lfm"] = -2.2, ["recruiting"] = -2.0,
     },
     SEEK = {
-        ["wtb"] = 3.2, ["buying"] = 2.8, ["lf"] = 2.0, ["looking_for"] = 2.2,
+        ["wtb"] = 3.2, ["__wtb_short"] = 3.2, ["buying"] = 2.8, ["lf"] = 2.0, ["looking_for"] = 2.2,
         ["need"] = 1.6, ["paying"] = 2.2, ["will_pay"] = 2.4, ["tipping"] = 2.2,
         ["anyone"] = 1.6, ["can_someone"] = 2.0, ["who_can"] = 2.0,
         ["wts"] = -3.0, ["lfw"] = -3.0, ["selling"] = -2.8, ["__is_lfm"] = -1.4, ["recruiting"] = -2.0,
@@ -557,4 +567,16 @@ Model.vectors = {
     herb = V({ [13]=85, [20]=60 }),
     herbs = V({ [13]=85, [20]=60 }),
     ore = V({ [13]=85, [20]=60 }),
+
+    -- Live WoW Forever custom terms & slang
+    spellblasting = V({ [8]=100, [20]=75 }),
+    dragonscale = V({ [10]=95, [20]=70 }),
+    epl = V({ [19]=90, [6]=60 }),
+    wpl = V({ [19]=90, [6]=60 }),
+    wpvp = V({ [11]=65, [24]=95 }),
+    battlegrounds = V({ [11]=60, [24]=90 }),
+    oce = V({ [11]=75, [18]=60 }),
+    seeking = V({ [11]=80, [15]=45 }),
+    relaxed = V({ [11]=70, [23]=95 }),
+    veteran = V({ [11]=75, [23]=45, [24]=45 }),
 }

@@ -1,29 +1,29 @@
 # QuietBoard (`/qb`)
 
-A lightweight World of Warcraft Forever (`16001`) addon that **deduplicates repeated public chat announcements** (Trade, LFG, World, General, Yell) while turning them into a **clean, live, semantically filterable listing board**.
+A lightweight World of Warcraft Forever (`16001`) addon that **deduplicates repeated public chat announcements** (Trade, LFG, World, General, Yell) while turning them into a **native Blizzard Bulletin Board**.
 
 Party, Raid, Guild, Officer, Instance, and Whisper chat are **never** touched — and players currently in your party, raid, guild, or friends list are automatically exempt.
 
 ---
 
-## Features
+## Features (`v1.1.0`)
 
+* **100% Native Blizzard UI (`16001` FrameXML)**
+  * Built directly on Blizzard's `PortraitFrameTemplate`, `ShowUIPanel` docking, `SearchBoxTemplate`, `WowStyle1FilterDropdownTemplate`, `InsetFrameTemplate`, `WowScrollBoxList` + `MinimalScrollBar`, hanging `PanelTabButtonTemplate` tabs (`Browse`, `Groups`, `Services`, `Guilds`), and `MenuUtil.CreateContextMenu` right-click menus.
+  * Integrates natively with **Blizzard's Addon Compartment** (minimap drawer), **Options → Keybindings → AddOns** (`Toggle Bulletin Board`), and **Game Menu → Options → AddOns → QuietBoard** (`Settings.RegisterCanvasLayoutCategory`).
+  * Clean single-line scannable rows with click-to-select bottom detail preview (including native clickable `[Item]` / `[Enchant]` / `[Spell]` hyperlinks) and classic `Whisper` / `Invite` action buttons.
 * **Semantic Public Chat Deduplication**
-  * Shows each unique public ad **once** in chat and suppresses repeats while silently refreshing that player's single row on the board (`last seen` + repost count).
+  * Shows each unique public ad **once** in chat and suppresses repeats while silently refreshing that player's single row on the board.
   * Catches both exact copies **and** reworded repeat macros using pure-Lua 24-dim domain vector cosine similarity + token overlap.
-  * **Per-Category 3-Way Chat Policy:** Toggle any category in the sidebar between **`1x`** (*Show Once*), **`Q`** (*Board Only / Quiet*), and **`All`** (*Always Show*).
-  * **Meaningful-Delta Bypass:** Urgent updates (e.g. a raid LFM shifting to `LF1M` / `last spot`) can still appear once in chat.
-  * **Cross-Alt Syndicate Dedupe:** Optionally groups identical long ads posted by rotating level-1 alts into a single listing.
-  * **Multi-ChatFrame & Modern Engine Safe:** Uses `lineID` decision caching so multiple chat tabs behave identically, with `issecretvalue()` and `InChatMessagingLockdown()` fail-open protection.
-* **Categorized Live Listing Browser (`/qb`)**
-  * **Raids:** Dedicated chips for **The Barrow Deeps**, **Onyxia's Lair**, and **Hyjal Summit**, plus `Need Tank`, `Need Heal`, `Hide HR`, and `Hide Saved` (via `GetSavedInstanceInfo`).
-  * **Dungeons:** Supports Classic and WoW Forever dungeons (`Hall of Thanes`, `Ruins of Lordaeron`, `Excavation Site: Wetlands`, `City of Dalaran`, `The Drowned City`, `Krol'dok Stronghold`, `Alcaz Prison`, `Blackmaw Hold`, `Shaper's Terrace`) with a **`Near My Level`** filter.
-  * **Tank / Healer Services:** Separates paid tank/healer services (`for hire`, `fee`, `1st orb`, `unneeded loot`) from normal unpaid dungeon LFM.
-  * **Summons & Portals**, **Enchanting**, **Lockboxes**, **Professions**, **Guild Recruitment** (`<Guild>` extraction + Casual / Semi-HC / Hardcore / PvP filters), **World Buffs & Layers**, and **Trade (WTS / WTB)**.
-  * **Hybrid Text + Semantic Search:** Searches both literal text and meaning (e.g., searching `"open locked chest"` surfaces Rogue lockbox ads; `"weapon glow"` surfaces Crusader/Fiery enchanters).
-  * **Interactive Rows:** Native clickable `[Item]` / `[Enchant]` / `[Spell]` hyperlinks, one-click **Whisper** with `[Whispered]` session memory, Favorite (`★`) pinning, local Mute list (without using Blizzard's Ignore cap), **Why Matched?** explainability inspector, and right-click **Teach Filter** feedback learning.
-* **Watchlist / Sniper Alerts:** Pin rules to receive a subtle toast popup + optional sound whenever matching listings appear while `/qb` is closed.
-* **Offline Semantic Trainer (`Tools/train_model.py`):** Optional pure-Python script to retrain classifier weights and 24-dim semantic vectors on your server's `Logs/WoWChatLog.txt` and export a drop-in `Data/SemanticModel.lua`.
+  * **Per-Category Chat Behavior** (configured in **Options → AddOns → QuietBoard**): choose **Show Once**, **Board Only (Hide in Chat)**, or **Always Show** per category.
+  * **Meaningful-Delta Bypass:** Urgent updates (e.g. a raid LFM shifting to `LF1M` / `last spot`) still appear once in chat.
+  * **Cross-Alt Syndicate Dedupe:** Optionally groups identical long ads posted by rotating alt accounts.
+  * **Multi-ChatFrame & Modern Engine Safe:** Uses `lineID` decision caching across multiple chat tabs, `issecretvalue()` / `InChatMessagingLockdown()` fail-open protection, and full support for two-word WoW Forever character names with spaces.
+* **Built for WoW Forever**
+  * **Groups (`Raids & Dungeons`):** Dedicated filters for **The Barrow Deeps**, **Onyxia's Lair**, and **Hyjal Summit**, Classic + Forever dungeons (`Hall of Thanes`, `Ruins of Lordaeron`, `Excavation Site: Wetlands`, `City of Dalaran`, `The Drowned City`, `Krol'dok Stronghold`, `Alcaz Prison`, `Blackmaw Hold`, `Shaper's Terrace`), `Near My Level`, `Hide HR`, `Hide Saved` (`GetSavedInstanceInfo`), and `Hide Paid`.
+  * **Services & Trade:** Separates paid Tank/Healer services from unpaid dungeon LFM, plus Summons & Portals, Forever Enchanting (`2H Spellblasting`, `Insight`, `Neck Enchants`, `Crusader`), Lockboxes, Professions, World Buffs & Layers, and Trade (`WTS`/`WTB`/`B>`/`S>`).
+  * **Guild Recruitment:** Extracts `<Guild Name>` tags (safely ignoring summon bot brackets like `<SUMMON TANARIS 2G>`) with Casual / Semi-HC / Hardcore / PvP filters.
+  * **Watchlist Alerts & Offline Trainer:** Pin custom Watchlist alerts in Options → AddOns, and optionally retrain `Data/SemanticModel.lua` offline with `Tools/train_model.py`.
 
 ---
 
@@ -31,10 +31,10 @@ Party, Raid, Guild, Officer, Instance, and Whisper chat are **never** touched �
 
 | Command | Action |
 | :--- | :--- |
-| `/qb` | Toggle the QuietBoard listing browser |
-| `/qb config` | Open Settings (cooldowns, thresholds, Watchlist, local mute & learning) |
-| `/qb test` | Inject realistic Forever test messages to preview filtering & categories |
-| `/qb pause` | Pause or resume public chat suppression (board keeps indexing) |
+| `/qb` | Toggle the native Bulletin Board panel |
+| `/qb config` | Open QuietBoard in **Options → AddOns** |
+| `/qb test` | Inject realistic Forever Trade/LFG test messages |
+| `/qb pause` | Pause or resume public chat suppression |
 | `/qb clear` | Clear active listings and dedupe history |
 
 ---
@@ -42,6 +42,5 @@ Party, Raid, Guild, Officer, Instance, and Whisper chat are **never** touched �
 ## Installation
 
 1. Install via **CurseForge** or download the latest release zip from [GitHub Releases](https://github.com/Meatchop/Quiet-Board/releases).
-2. Extract the `QuietBoard` folder into:
-   `World of Warcraft\_forever_\Interface\AddOns\QuietBoard`
-3. Reload UI (`/reload`) and type `/qb`.
+2. Extract `QuietBoard` into `World of Warcraft\_forever_\Interface\AddOns\QuietBoard`.
+3. Reload UI (`/reload`) and open via the **Addon Compartment**, a keybind in **Options → Keybindings**, or `/qb`.

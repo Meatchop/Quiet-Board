@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="QUIETBOARD_TOGGLE" category="ADDONS" header="QUIETBOARD">
+        if QuietBoard and QuietBoard.Window then QuietBoard.Window.Toggle() end
+    </Binding>
+</Bindings>

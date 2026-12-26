@@ -1,14 +1,17 @@
 ## Interface: 16001
-## Title: |cFF66D9EFQuietBoard|r
-## Notes: Semantic public chat deduplication and live categorized listing browser for WoW Forever.
+## Title: QuietBoard
+## Notes: Semantic public chat deduplication and native Bulletin Board for WoW Forever.
 ## Author: Meatchop
-## Version: 1.0.0
+## Version: 1.1.0
 ## Category-enUS: Chat & Communication
 ## X-License: MIT
 ## X-Website: https://github.com/Meatchop/Quiet-Board
 ## X-Curse-Project-ID: 1903109
 ## SavedVariables: QuietBoardDB
 ## IconTexture: Interface\Icons\INV_Misc_Note_06
+## AddonCompartmentFunc: QuietBoard_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: QuietBoard_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: QuietBoard_OnAddonCompartmentLeave
 
 Core\SafeAPI.lua
 Core\Normalize.lua
@@ -19,8 +22,6 @@ Engine\Deduper.lua
 Engine\Watchlist.lua
 Engine\Store.lua
 Engine\ChatHook.lua
-UI\Theme.lua
-UI\ContextMenu.lua
 UI\Window.lua
 UI\Alerts.lua
 UI\Settings.lua
