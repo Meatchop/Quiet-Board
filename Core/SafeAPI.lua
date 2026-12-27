@@ -2,7 +2,7 @@ local ADDON_NAME, QB = ...
 _G.QuietBoard = QB
 
 QB.ADDON_NAME = ADDON_NAME
-QB.VERSION = "1.3.0"
+QB.VERSION = "1.3.1"
 
 -- Native WoW Keybindings UI localization globals (used by Bindings.xml)
 _G.BINDING_HEADER_QUIETBOARD = "QuietBoard"

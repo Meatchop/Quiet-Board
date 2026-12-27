@@ -6,10 +6,10 @@ Party, Raid, Guild, Officer, Instance, and Whisper chat are **never** touched �
 
 ---
 
-## Features (`v1.3.0`)
+## Features (`v1.3.1`)
 
 * **100% Native Blizzard UI (`16001` FrameXML)**
-  * Built directly on Blizzard's `PortraitFrameTemplate`, `ShowUIPanel` docking, `SearchBoxTemplate`, `WowStyle1DropdownTemplate`, `WowStyle1FilterDropdownTemplate`, `InsetFrameTemplate`, `WowScrollBoxList` + `MinimalScrollBar`, hanging `PanelTabButtonTemplate` tabs (`Browse`, `Raids`, `Dungeons`, `Services`, `Guilds`, `Filters`), and `MenuUtil.CreateContextMenu` right-click menus.
+  * Built directly on Blizzard's `PortraitFrameTemplate`, `ShowUIPanel` docking, `SearchBoxTemplate`, `WowStyle1DropdownTemplate`, `WowStyle1FilterDropdownTemplate`, `InsetFrameTemplate`, `WowScrollBoxList` + `MinimalScrollBar`, hanging `PanelTabButtonTemplate` tabs (`Browse`, `Raids`, `Dungeons`, `PvP`, `Services`, `Guilds`, `Filters`), and `MenuUtil.CreateContextMenu` right-click menus.
   * Integrates natively with **Blizzard's Addon Compartment** (minimap drawer), **Options → Keybindings → AddOns** (`Toggle Bulletin Board`), and **Game Menu → Options → AddOns → QuietBoard** (`Settings.RegisterCanvasLayoutCategory`).
   * Clean single-line scannable rows with live `listings · hidden` session counts, click-to-select bottom detail preview (including native clickable `[Item]` / `[Enchant]` / `[Spell]` hyperlinks), and classic `Whisper` / `Invite` action buttons.
 * **Per-Category Chat Filters (`Always Show` / `Quiet (1x)` / `Silence`)**
@@ -22,7 +22,7 @@ Party, Raid, Guild, Officer, Instance, and Whisper chat are **never** touched �
 * **Built for WoW Forever**
   * **Dedicated `Raids` Tab:** Dedicated filters for **The Barrow Deeps**, **Onyxia's Lair**, **Hyjal Summit**, **Molten Core**, and **Blackwing Lair**, plus `Need Tank`, `Need Heal`, `Hide Hard-Reserves`, and `Hide Saved Raids` (`GetSavedInstanceInfo`).
   * **Dedicated `Dungeons` Tab:** Native scrollable dropdown listing all **35 WoW Forever dungeons** grouped by subtle level brackets (`Levels 13-25`, `Levels 26-39`, `Levels 40-51`, `Levels 52-60`), including all custom Forever dungeons (`Hall of Thanes`, `Ruins of Lordaeron`, `Excavation Site: Wetlands`, `City of Dalaran`, `The Drowned City`, `Krol'dok Stronghold`, `Alcaz Prison`, `Blackmaw Hold`, `Shaper's Terrace`), plus `Near My Level`, `Need Tank`, `Need Heal`, and `Hide Paid Services`.
-  * **PvP & Battlegrounds:** Dedicated semantic category and filters for **Warsong Gulch**, **Arathi Basin**, Forever's **Darkspear Islands**, **Alterac Valley**, and **World PvP / Arena**.
+  * **Dedicated `PvP` Tab:** Dedicated tab and filters for **Warsong Gulch**, **Arathi Basin**, Forever's **Darkspear Islands**, **Alterac Valley**, and **World PvP / Arena**, plus `Need Tank / FC` and `Need Heal` filters cleanly separated from Raids and Dungeons.
   * **Services & Trade:** Separates paid Tank/Healer services from unpaid dungeon LFM, plus Summons & Portals, Forever Enchanting (`2H Spellblasting`, `Insight`, `Neck Enchants`, `Crusader`), Lockboxes, Professions, World Buffs & Layers, and Trade (`WTS`/`WTB`/`B>`/`S>`).
   * **Guild Recruitment:** Extracts `<Guild Name>` tags (safely ignoring summon bot brackets like `<SUMMON TANARIS 2G>`) with Casual / Semi-HC / Hardcore / PvP filters.
   * **Multilingual Support (All 10 WoW Forever Locales):** Pure-Lua UTF-8 accent/Cyrillic folding, Cyrillic prefix stems, CJK/Hangul bigrams, language-agnostic profession link IDs, and localized Forever dungeon/raid/BG names across English, German, French, Spanish, Portuguese, Italian, Russian, Korean, and Simplified/Traditional Chinese.

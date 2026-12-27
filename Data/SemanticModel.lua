@@ -84,12 +84,18 @@ Model.weights = {
         ["attuned"] = 1.1, ["consumes"] = 0.8, ["wbuffs"] = 0.8,
         -- Char 3-grams for typo tolerance
         ["#bar"] = 0.5, ["#ony"] = 0.8, ["#hyj"] = 0.9, ["#sum"] = 0.3,
-        -- Negative disambiguators (prevent guild ads, PvP raids, or Ony head buff calls from becoming Raids)
+        -- Negative disambiguators (prevent guild ads, summon/portal ads, trade items, PvP raids, or Ony head buff calls from becoming Raids)
         ["recruiting"] = -4.5, ["recruit"] = -3.5, ["recruitment"] = -4.0, ["guild"] = -3.0,
         ["__guild_tag"] = -3.2, ["__has_schedule"] = -1.8, ["discord"] = -1.8, ["roster"] = -2.2,
         ["head"] = -1.4, ["dropping"] = -1.8, ["buff"] = -1.2,
+        ["summon"] = -3.4, ["summons"] = -2.0, ["summ"] = -3.6, ["summs"] = -3.6, ["summoning"] = -3.4,
+        ["taxi"] = -3.4, ["clicker"] = -3.0, ["clickers"] = -3.0, ["wuber"] = -3.4,
+        ["portal"] = -3.4, ["portals"] = -3.4, ["port"] = -2.6, ["ports"] = -2.6,
+        ["wts"] = -2.2, ["wtb"] = -1.6, ["lfw"] = -2.6,
         ["__bg_anchor"] = -3.0, ["premade"] = -2.2, ["premades"] = -2.2, ["bg"] = -2.0, ["bgs"] = -2.0,
-        ["wpvp"] = -2.6, ["world_pvp"] = -2.8, ["battleground"] = -2.4, ["battlegrounds"] = -2.4, ["pvp"] = -1.6,
+        ["wpvp"] = -2.6, ["world_pvp"] = -2.8, ["battleground"] = -2.4, ["battlegrounds"] = -2.4, ["pvp"] = -1.8,
+        ["wsg"] = -3.0, ["warsong"] = -3.0, ["arathi_basin"] = -3.0, ["alterac_valley"] = -3.0,
+        ["darkspear_islands"] = -3.2, ["honor"] = -2.0, ["fc"] = -2.2, ["flag_carrier"] = -2.4,
     },
 
     dungeons = {
@@ -108,11 +114,18 @@ Model.weights = {
         ["dalaran"] = 2.0, ["drowned"] = 2.2, ["kroldok"] = 2.5, ["alcaz"] = 2.5,
         ["blackmaw"] = 2.5, ["shapers"] = 2.4, ["terrace"] = 1.8,
         -- Negative disambiguators
-        ["__raid_anchor"] = -1.4, ["__bg_anchor"] = -2.6, ["premade"] = -2.0, ["premades"] = -2.0,
-        ["bg"] = -1.8, ["bgs"] = -1.8, ["wpvp"] = -2.2, ["world_pvp"] = -2.4,
-        ["battleground"] = -2.0, ["battlegrounds"] = -2.0,
+        ["__raid_anchor"] = -1.8, ["__bg_anchor"] = -3.2, ["premade"] = -2.4, ["premades"] = -2.4,
+        ["bg"] = -2.2, ["bgs"] = -2.2, ["wpvp"] = -2.6, ["world_pvp"] = -2.8,
+        ["battleground"] = -2.4, ["battlegrounds"] = -2.4, ["pvp"] = -2.4,
+        ["wsg"] = -3.0, ["warsong"] = -3.0, ["ab"] = -2.2, ["arathi_basin"] = -3.0,
+        ["av"] = -2.2, ["alterac_valley"] = -3.0, ["darkspear"] = -3.0, ["darkspear_islands"] = -3.2,
+        ["honor"] = -2.2, ["fc"] = -2.4, ["flag_carrier"] = -2.6, ["marks"] = -1.8,
+        ["r14"] = -2.4, ["ranker"] = -2.2,
         ["recruiting"] = -1.6, ["__guild_tag"] = -1.0,
-        ["summon"] = -1.0, ["portal"] = -1.0,
+        ["summon"] = -3.4, ["summons"] = -2.2, ["summ"] = -3.6, ["summs"] = -3.6, ["summoning"] = -3.4,
+        ["taxi"] = -3.4, ["clicker"] = -3.0, ["clickers"] = -3.0, ["wuber"] = -3.4,
+        ["portal"] = -3.4, ["portals"] = -3.4, ["port"] = -2.6, ["ports"] = -2.6,
+        ["wts"] = -2.0, ["lfw"] = -2.4,
     },
 
     pvp = {
@@ -178,7 +191,9 @@ Model.weights = {
         ["undercity"] = 0.9, ["thunder_bluff"] = 0.9, ["tb"] = 0.7, ["uc"] = 0.8, ["sw"] = 0.6, ["if"] = 0.5, ["org"] = 0.6,
         ["__class_warlock"] = 0.75, ["__class_mage"] = 0.75, ["__has_gold"] = 0.5,
         ["#sum"] = 0.9, ["#por"] = 0.8, ["#tax"] = 0.7,
-        ["recruiting"] = -1.8, ["__guild_tag"] = -1.2, ["__is_lfm"] = -0.8,
+        ["recruiting"] = -1.8, ["__guild_tag"] = -1.2, ["__is_lfm"] = -1.2,
+        ["__has_loot_rule"] = -2.2, ["summons_ready"] = -3.0, ["have_summons"] = -3.0,
+        ["need_tank"] = -1.8, ["need_heal"] = -1.8, ["need_heals"] = -1.8,
     },
 
     enchanting = {

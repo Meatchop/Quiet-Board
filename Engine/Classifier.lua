@@ -127,7 +127,28 @@ local function HasRaidGroupContext(analysis)
     return false
 end
 
+local function IsSummonOrPortalAd(analysis)
+    if analysis.isLFM or #analysis.lootRules > 0 then return false end
+    local l = analysis.lower
+    -- Real raid/dungeon LFM messages that happen to mention "summons ready" are NOT summon ads
+    if string_find(l, "summons?%s+ready") or string_find(l, "have%s+summons?")
+        or string_find(l, "%f[%w]pugs?%f[%W]") or string_find(l, "%f[%w]raid%f[%W]") then
+        return false
+    end
+    if string_find(l, "%f[%w]summ") or string_find(l, "%f[%w]taxi%f[%W]")
+        or string_find(l, "%f[%w]wuber%f[%W]") or string_find(l, "%f[%w]clickers?%f[%W]")
+        or string_find(l, "%f[%w]portals?%f[%W]") or string_find(l, "%f[%w]ports?%f[%W]")
+        or string_find(l, "beschwor") or string_find(l, "invoc") or string_find(l, "portail")
+        or string_find(l, "сумм", 1, true) or string_find(l, "призыв", 1, true) or string_find(l, "портал", 1, true)
+        or string_find(l, "소환", 1, true) or string_find(l, "포탈", 1, true)
+        or string_find(l, "拉人", 1, true) or string_find(l, "开门", 1, true) or string_find(l, "開門", 1, true) then
+        return true
+    end
+    return false
+end
+
 local function DetectRaids(analysis)
+    if IsSummonOrPortalAd(analysis) then return {} end
     local lower = analysis.lower
     local hasCtx = HasRaidGroupContext(analysis)
     local found = {}
@@ -160,6 +181,7 @@ local function DetectRaids(analysis)
 end
 
 local function DetectDungeons(analysis)
+    if IsSummonOrPortalAd(analysis) then return {} end
     local lower = analysis.lower
     local hasCtx = HasRaidGroupContext(analysis) or analysis.hasGold
         or (string_find(lower, "%f[%w]run%f[%W]") ~= nil)
@@ -263,6 +285,7 @@ local function ExtractRoles(lower)
     local roles = {}
     if string_find(lower, "%f[%w]tanks?%f[%W]") or string_find(lower, "%f[%w]tanking%f[%W]")
         or string_find(lower, "%f[%w]prot%f[%W]") or string_find(lower, "%f[%w]mt%f[%W]") or string_find(lower, "%f[%w]ot%f[%W]")
+        or string_find(lower, "%f[%w]fc%f[%W]") or string_find(lower, "flag%s+carrier")
         or string_find(lower, "танк", 1, true) or string_find(lower, "탱커", 1, true) or string_find(lower, "坦克", 1, true) then
         roles.tank = true
     end
@@ -506,6 +529,73 @@ function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass)
             primaryCat = "guilds"
             primaryScore = scores.guilds
             primaryLogit = logits.guilds or 0
+        end
+    end
+
+    -- Disambiguate Summon / Portal ads that list raid/dungeon destinations (e.g. "WTS SUMMON ... | Hyjal | DireMaul", "LF Hyjal Summ")
+    if matched.summons and IsSummonOrPortalAd(analysis) then
+        matched.raids = nil
+        matched.dungeons = nil
+        matched.pvp = nil
+        for i = #matchedList, 1, -1 do
+            if matchedList[i] == "raids" or matchedList[i] == "dungeons" or matchedList[i] == "pvp" then
+                table.remove(matchedList, i)
+            end
+        end
+        if primaryCat == "raids" or primaryCat == "dungeons" or primaryCat == "pvp" then
+            primaryCat = "summons"
+            primaryScore = scores.summons
+            primaryLogit = logits.summons or 0
+        end
+    end
+
+    -- Disambiguate Trade / Profession ads that mention a raid/dungeon item or hub (e.g. "WTS [Onyxia Hide Backpack]", "Enchanter @ Dalaran")
+    if (primaryCat == "trade" or primaryCat == "enchanting" or primaryCat == "lockboxes" or primaryCat == "crafting")
+        and not analysis.isLFM and #analysis.lootRules == 0
+        and not string_find(analysis.lower, "%f[%w]runs?%f[%W]")
+        and not string_find(analysis.lower, "%f[%w]boost")
+        and not string_find(analysis.lower, "%f[%w]carry%f[%W]") then
+        if matched.raids or matched.dungeons then
+            matched.raids = nil
+            matched.dungeons = nil
+            for i = #matchedList, 1, -1 do
+                if matchedList[i] == "raids" or matchedList[i] == "dungeons" then
+                    table.remove(matchedList, i)
+                end
+            end
+        end
+    end
+
+    -- Keep Raids, Dungeons, and PvP cleanly separated across their own tabs
+    if (primaryCat == "pvp" or (matched.pvp and #bgsFound > 0)) and #dungeonsFound == 0 and #raidsFound == 0 then
+        if matched.dungeons or matched.raids then
+            matched.dungeons = nil
+            matched.raids = nil
+            for i = #matchedList, 1, -1 do
+                if matchedList[i] == "dungeons" or matchedList[i] == "raids" then
+                    table.remove(matchedList, i)
+                end
+            end
+        end
+    elseif primaryCat == "raids" and #raidsFound > 0 and #dungeonsFound == 0 then
+        if matched.dungeons or matched.pvp then
+            matched.dungeons = nil
+            matched.pvp = nil
+            for i = #matchedList, 1, -1 do
+                if matchedList[i] == "dungeons" or matchedList[i] == "pvp" then
+                    table.remove(matchedList, i)
+                end
+            end
+        end
+    elseif primaryCat == "dungeons" and #dungeonsFound > 0 and #raidsFound == 0 and #bgsFound == 0 then
+        if matched.raids or matched.pvp then
+            matched.raids = nil
+            matched.pvp = nil
+            for i = #matchedList, 1, -1 do
+                if matchedList[i] == "raids" or matchedList[i] == "pvp" then
+                    table.remove(matchedList, i)
+                end
+            end
         end
     end
 

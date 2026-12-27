@@ -33,14 +33,15 @@ Data.SCORABLE_CATEGORIES = {
     "lockboxes", "crafting", "guilds", "buffs", "trade",
 }
 
--- 6 Native Blizzard Hanging Bottom Tabs (PanelTabButtonTemplate)
+-- 7 Native Blizzard Hanging Bottom Tabs (PanelTabButtonTemplate)
 Data.NATIVE_TABS = {
-    { id = "all",      label = "Browse",   title = "Bulletin Board",    categories = nil },
-    { id = "raids",    label = "Raids",    title = "Raids",             categories = { raids = true } },
-    { id = "dungeons", label = "Dungeons", title = "Dungeons",          categories = { dungeons = true } },
-    { id = "services", label = "Services", title = "Services & Trade",  categories = { services = true, summons = true, enchanting = true, lockboxes = true, crafting = true, buffs = true, trade = true } },
-    { id = "guilds",   label = "Guilds",   title = "Guild Recruitment", categories = { guilds = true } },
-    { id = "filters",  label = "Filters",  title = "Chat Filters",      isFilters = true },
+    { id = "all",      label = "Browse",   title = "Bulletin Board",      categories = nil },
+    { id = "raids",    label = "Raids",    title = "Raids",               categories = { raids = true } },
+    { id = "dungeons", label = "Dungeons", title = "Dungeons",            categories = { dungeons = true } },
+    { id = "pvp",      label = "PvP",      title = "PvP & Battlegrounds", categories = { pvp = true } },
+    { id = "services", label = "Services", title = "Services & Trade",    categories = { services = true, summons = true, enchanting = true, lockboxes = true, crafting = true, buffs = true, trade = true } },
+    { id = "guilds",   label = "Guilds",   title = "Guild Recruitment",   categories = { guilds = true } },
+    { id = "filters",  label = "Filters",  title = "Chat Filters",        isFilters = true },
 }
 
 Data.NATIVE_TAB_BY_ID = {}

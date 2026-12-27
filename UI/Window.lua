@@ -284,28 +284,12 @@ local function SetupFilterDropdown()
 
         if tab == "all" then
             root:CreateTitle("Category")
-            root:CreateRadio("All Categories",
-                function() return fs.subCat == "all" and fs.raidId == "all" end,
-                function() fs.subCat = "all"; fs.raidId = "all"; Window.Refresh() end)
+            addRadio(root, "All Categories", "subCat", "all")
             for _, cat in ipairs(QB.Data.CATEGORIES) do
                 if not cat.isVirtual then
-                    local cid = cat.id
-                    root:CreateRadio(cat.label,
-                        function() return fs.subCat == cid and fs.raidId == "all" end,
-                        function() fs.subCat = cid; fs.raidId = "all"; Window.Refresh() end)
+                    addRadio(root, cat.label, "subCat", cat.id)
                 end
             end
-            local bgSub = root:CreateButton("Specific Battleground")
-            local function addBgRadio(lbl, bgKey)
-                bgSub:CreateRadio(lbl,
-                    function() return fs.raidId == bgKey end,
-                    function() fs.subCat = "pvp"; fs.raidId = bgKey; Window.Refresh() end)
-            end
-            addBgRadio("Warsong Gulch (WSG)", "bg_wsg")
-            addBgRadio("Arathi Basin (AB)", "bg_ab")
-            addBgRadio("Darkspear Islands (DI)", "bg_di")
-            addBgRadio("Alterac Valley (AV)", "bg_av")
-            addBgRadio("World PvP / Arena", "bg_wpvp")
             root:CreateDivider()
             root:CreateTitle("Intent")
             addRadio(root, "Any Intent", "intent", "all")
@@ -335,6 +319,22 @@ local function SetupFilterDropdown()
             addCheck(root, "Need Tank", "needTank")
             addCheck(root, "Need Heal", "needHeal")
             addCheck(root, "Hide Paid Services", "hidePaid")
+            root:CreateDivider()
+            addCheck(root, "Favorites Only", "favOnly")
+
+        elseif tab == "pvp" then
+            root:CreateTitle("Battleground")
+            addRadio(root, "All PvP & Battlegrounds", "raidId", "all")
+            addRadio(root, "Warsong Gulch (WSG)", "raidId", "bg_wsg")
+            addRadio(root, "Arathi Basin (AB)", "raidId", "bg_ab")
+            addRadio(root, "Darkspear Islands (DI)", "raidId", "bg_di")
+            addRadio(root, "Alterac Valley (AV)", "raidId", "bg_av")
+            addRadio(root, "World PvP / Arena", "raidId", "bg_wpvp")
+            root:CreateDivider()
+            root:CreateTitle("Requirements")
+            addCheck(root, "Near My Level", "nearLevel")
+            addCheck(root, "Need Tank / FC", "needTank")
+            addCheck(root, "Need Heal", "needHeal")
             root:CreateDivider()
             addCheck(root, "Favorites Only", "favOnly")
 
@@ -974,7 +974,7 @@ function Window.Build()
 
     filtersPanel:Hide()
 
-    -- 6 Hanging Native Bottom Tabs (PanelTabButtonTemplate)
+    -- 7 Hanging Native Bottom Tabs (PanelTabButtonTemplate)
     local prevTab = nil
     for i = 1, #QB.Data.NATIVE_TABS do
         local td = QB.Data.NATIVE_TABS[i]

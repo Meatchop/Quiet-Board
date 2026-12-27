@@ -2,7 +2,7 @@
 ## Title: QuietBoard
 ## Notes: Semantic public chat deduplication and native Bulletin Board for WoW Forever.
 ## Author: Meatchop
-## Version: 1.3.0
+## Version: 1.3.1
 ## Category-enUS: Chat & Communication
 ## X-License: MIT
 ## X-Website: https://github.com/Meatchop/Quiet-Board
