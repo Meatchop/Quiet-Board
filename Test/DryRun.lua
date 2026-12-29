@@ -56,6 +56,8 @@ DryRun.FIXTURES = {
     { sender = "Koality Healing",       class = "PRIEST",  ch = "Trade - English 6", msg = "[Enchanting] LFW CRUSADER | +4 CHEST | FIERY | Speed | 2H Spellblasting | 2H Agi | Insight | Rev | All Neck Enchants" },
     { sender = "Crazze Light",          class = "PALADIN", ch = "Trade - English 6", msg = "B> Sageblade 400g" },
     { sender = "Kanye Jr",              class = "ROGUE",   ch = "Trade - English 6", msg = "300 Lockpicking Opening All Boxes Free Stormwind" },
+    { sender = "Nice Cope",             class = "PALADIN", ch = "General - Stormwind City", msg = "LFM BARROW DEEPS need tanks + heals" },
+    { sender = "Tank Tallman",          class = "WARRIOR", ch = "Trade - English 6", msg = "wtb port to IF from Darn" },
     -- Short casual reply (must NOT be hidden or spammed as ad)
     { sender = "CasualBob",   class = "HUNTER",  ch = "General",         msg = "thanks!" },
 }
@@ -98,6 +100,7 @@ boot:RegisterEvent("PLAYER_LOGIN")
 boot:RegisterEvent("GROUP_ROSTER_UPDATE")
 boot:RegisterEvent("GUILD_ROSTER_UPDATE")
 boot:RegisterEvent("FRIENDLIST_UPDATE")
+boot:RegisterEvent("WHO_LIST_UPDATE")
 boot:RegisterEvent("UPDATE_INSTANCE_INFO")
 boot:RegisterEvent("PLAYER_ENTERING_WORLD")
 boot:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
@@ -128,6 +131,10 @@ boot:SetScript("OnEvent", function(_, event, arg1, arg2)
         QB.SafeAPI.RefreshGuildCache()
     elseif event == "FRIENDLIST_UPDATE" then
         QB.SafeAPI.RefreshFriendCache()
+    elseif event == "WHO_LIST_UPDATE" then
+        if QB.SafeAPI.RefreshWhoCache() > 0 then
+            QB.Store.Notify()
+        end
     elseif event == "UPDATE_INSTANCE_INFO" or event == "PLAYER_ENTERING_WORLD" then
         QB.SafeAPI.RefreshSavedInstances()
     elseif event == "CHAT_MSG_WHISPER_INFORM" then

@@ -420,7 +420,174 @@ local function ScoreIntent(featList)
     return bestIntent, scores
 end
 
-function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass)
+local function EscapePattern(s)
+    return string.gsub(s, "([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+end
+
+local function FindPhrasePos(text, phrase)
+    if not text or not phrase then return nil end
+    if string_find(phrase, "[\128-\255]") then
+        return string_find(text, phrase, 1, true)
+    end
+    return string_find(text, "%f[%w]" .. EscapePattern(phrase) .. "%f[%W]")
+end
+
+local function FindStrictAliasPos(rawText, lower, alias)
+    local esc = EscapePattern(alias)
+    local up = EscapePattern(string.upper(alias))
+    local pos = rawText and string_find(rawText, "%f[%w]" .. up .. "%f[%W]")
+    if pos then return pos end
+    -- Also allow lowercase strict alias only in explicit location phrases
+    local prepPats = {
+        "@%s*" .. esc .. "%f[%W]",
+        "%f[%w]in%s+" .. esc .. "%f[%W]",
+        "%f[%w]at%s+" .. esc .. "%f[%W]",
+        "%f[%w]from%s+" .. esc .. "%f[%W]",
+        "%f[%w]to%s+" .. esc .. "%f[%W]",
+        "%f[%w]" .. esc .. "%s+2%f[%W]",
+        "%f[%w]" .. esc .. "%s+ah%f[%W]",
+        "%f[%w]" .. esc .. "%s+bank%f[%W]",
+        "%f[%w]" .. esc .. "%s+bridge%f[%W]",
+        "/" .. esc .. "%f[%W]",
+        "%f[%w]" .. esc .. "/",
+    }
+    for i = 1, #prepPats do
+        local p = string_find(lower, prepPats[i])
+        if p then return p end
+    end
+    return nil
+end
+
+local function FindPrepLocation(rawText, lower, locs, builders)
+    local bestPos, bestLoc = nil, nil
+    for i = 1, #locs do
+        local loc = locs[i]
+        local function checkAlias(alias, isStrict)
+            if string_find(alias, "[\128-\255]") then return end
+            local esc = EscapePattern(alias)
+            for j = 1, #builders do
+                local pat = builders[j](esc)
+                local p = string_find(lower, pat)
+                if p and (not bestPos or p < bestPos) then
+                    if not isStrict or FindStrictAliasPos(rawText, lower, alias) then
+                        bestPos = p
+                        bestLoc = loc
+                    end
+                end
+            end
+        end
+        if loc.aliases then
+            for a = 1, #loc.aliases do checkAlias(loc.aliases[a], false) end
+        end
+        if loc.strictAliases then
+            for a = 1, #loc.strictAliases do checkAlias(loc.strictAliases[a], true) end
+        end
+    end
+    return bestLoc
+end
+
+local ORIGIN_FROM_BUILDERS = {
+    function(a) return "%f[%w]from%s+" .. a .. "%f[%W]" end,
+}
+local ORIGIN_AT_BUILDERS = {
+    function(a) return "@%s*" .. a .. "%f[%W]" end,
+    function(a) return "%f[%w]in%s+" .. a .. "%f[%W]" end,
+    function(a) return "%f[%w]at%s+" .. a .. "%f[%W]" end,
+}
+local ORIGIN_PORTAL_BUILDERS = {
+    function(a) return "%f[%w]" .. a .. "%s+2%s+" end,
+    function(a) return "%f[%w]" .. a .. "%s+to%s+" end,
+}
+
+local function ExtractLocation(rawText, analysis, primaryCat, channelBase, event, sender, isPortal, isSummon, dungeonsFound)
+    local locs = QB.Data.LOCATIONS or {}
+    local lower = analysis.lower or ""
+    local rawPlain = rawText or ""
+    -- Strip WoW hyperlink color/payload noise for clean uppercase checks while keeping link labels
+    local rawVisible = string.gsub(rawPlain, "|c%x%x%x%x%x%x%x%x", "")
+    rawVisible = string.gsub(rawVisible, "|H[^|]+|h", "")
+    rawVisible = string.gsub(rawVisible, "|h|r", "")
+    rawVisible = string.gsub(rawVisible, "|r", "")
+
+    -- Guard: avoid matching "Dalaran" dungeon name as a player's city on Dungeon LFM posts
+    local hasDalaDungeon = false
+    if dungeonsFound then
+        for i = 1, #dungeonsFound do
+            if dungeonsFound[i] == "dala" then hasDalaDungeon = true; break end
+        end
+    end
+
+    -- 1. Explicit origin phrasing ("from X", "@ X", "in X", "at X", or portal "X 2 / X to Y")
+    local origin = FindPrepLocation(rawVisible, lower, locs, ORIGIN_FROM_BUILDERS)
+    if not origin then
+        origin = FindPrepLocation(rawVisible, lower, locs, ORIGIN_AT_BUILDERS)
+    end
+    if not origin and primaryCat == "summons" and isPortal and not isSummon then
+        origin = FindPrepLocation(rawVisible, lower, locs, ORIGIN_PORTAL_BUILDERS)
+    end
+    if origin and not (origin.id == "dalaran" and hasDalaDungeon) then
+        return origin.label, { origin.label }
+    end
+
+    -- 2. General scan of mentioned cities & zones in message order
+    local cityOnly = (primaryCat == "guilds" or primaryCat == "raids" or primaryCat == "dungeons" or primaryCat == "pvp")
+    local hits = {}
+    local seen = {}
+    for i = 1, #locs do
+        local loc = locs[i]
+        local allowed = (not cityOnly) or (loc.isCity == true)
+        if allowed and not (loc.id == "dalaran" and hasDalaDungeon) then
+            local bestPos = nil
+            if loc.aliases then
+                for a = 1, #loc.aliases do
+                    local p = FindPhrasePos(lower, loc.aliases[a])
+                    if p and (not bestPos or p < bestPos) then bestPos = p end
+                end
+            end
+            if loc.strictAliases then
+                for a = 1, #loc.strictAliases do
+                    local p = FindStrictAliasPos(rawVisible, lower, loc.strictAliases[a])
+                    if p and (not bestPos or p < bestPos) then bestPos = p end
+                end
+            end
+            if bestPos and not seen[loc.id] then
+                seen[loc.id] = true
+                table_insert(hits, { pos = bestPos, label = loc.label, id = loc.id })
+            end
+        end
+    end
+
+    if #hits > 0 then
+        table_sort(hits, function(a, b) return a.pos < b.pos end)
+        local labels = {}
+        for i = 1, #hits do labels[i] = hits[i].label end
+        if #hits >= 2 and primaryCat == "summons" then
+            return hits[1].label .. " +" .. tostring(#hits - 1), labels
+        end
+        return hits[1].label, labels
+    end
+
+    -- 3. Zone-bound channel ("General - Stormwind City", "LocalDefense - Tanaris", Yell, Say)
+    if QB.SafeAPI and QB.SafeAPI.ExtractChannelZone then
+        local chZone = QB.SafeAPI.ExtractChannelZone(channelBase, event)
+        if chZone then
+            return chZone, { chZone }
+        end
+    end
+
+    -- 4. Passive roster / friend / recent /who zone cache
+    if QB.SafeAPI and QB.SafeAPI.GetSenderZone and sender then
+        local sk = QB.SafeAPI.SenderKey(sender)
+        local knownZone = sk and QB.SafeAPI.GetSenderZone(sk)
+        if knownZone then
+            return knownZone, { knownZone }
+        end
+    end
+
+    return nil, {}
+end
+
+function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass, event)
     local analysis = QB.Normalize.Analyze(rawText, sender, channelBase, guid, overrideClass)
     local raidsFound = DetectRaids(analysis)
     local dungeonsFound = DetectDungeons(analysis)
@@ -687,6 +854,10 @@ function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass)
         if lr.key == "hr" then hasHR = true; break end
     end
 
+    local location, locations = ExtractLocation(
+        rawText, analysis, primaryCat, channelBase, event, sender, isPortal, isSummon, dungeonsFound
+    )
+
     return {
         analysis = analysis,
         vector = unitVec,
@@ -716,6 +887,8 @@ function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass)
         isLayer = isLayer,
         hasHR = hasHR,
         isPaidService = matched.services ~= nil,
+        location = location,
+        locations = locations,
     }
 end
 
@@ -807,9 +980,19 @@ function Classifier.SemanticSearchScore(query, entry)
     local plainLower = entry.result and entry.result.analysis and entry.result.analysis.lower or ""
     local senderLower = entry.senderKey or ""
     local guildLower = entry.guildTag and QB.Normalize.Utf8Fold(entry.guildTag) or ""
+    local locLabel = (QB.Store and QB.Store.FormatLocationLabel and QB.Store.FormatLocationLabel(entry)) or entry.location
+    local locLower = locLabel and QB.Normalize.Utf8Fold(locLabel) or ""
+    local allLocsLower = ""
+    if entry.result and entry.result.locations and #entry.result.locations > 0 then
+        allLocsLower = QB.Normalize.Utf8Fold(table.concat(entry.result.locations, " "))
+    end
 
     -- 1. Direct substring match (highest priority)
-    if plainLower:find(qLower, 1, true) or senderLower:find(qLower, 1, true) or guildLower:find(qLower, 1, true) then
+    if plainLower:find(qLower, 1, true)
+        or senderLower:find(qLower, 1, true)
+        or guildLower:find(qLower, 1, true)
+        or locLower:find(qLower, 1, true)
+        or allLocsLower:find(qLower, 1, true) then
         return 1.0
     end
 
@@ -818,7 +1001,10 @@ function Classifier.SemanticSearchScore(query, entry)
     local allWordsHit = true
     for w in string.gmatch(qLower, "[%w\128-\255]+") do
         table_insert(qTokens, w)
-        if not plainLower:find(w, 1, true) and not senderLower:find(w, 1, true) then
+        if not plainLower:find(w, 1, true)
+            and not senderLower:find(w, 1, true)
+            and not locLower:find(w, 1, true)
+            and not allLocsLower:find(w, 1, true) then
             allWordsHit = false
         end
     end

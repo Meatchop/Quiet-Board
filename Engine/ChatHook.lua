@@ -91,7 +91,7 @@ function ChatHook.ProcessPublicMessage(event, rawText, sender, channelBase, line
         else chanDisplay = "Channel" end
     end
 
-    local result = QB.Classifier.Classify(text, who, chanDisplay, guid, overrideClass)
+    local result = QB.Classifier.Classify(text, who, chanDisplay, guid, overrideClass, event)
     local isRepeat, dedupeReason, dedupeMeta = QB.Deduper.Check(senderKey, result, now)
     QB.Store.totalProcessed = QB.Store.totalProcessed + 1
 

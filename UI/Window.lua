@@ -141,13 +141,14 @@ local function ShowListingDetails(entry)
     local res = entry.result
     local catMeta = QB.Data.CATEGORY_BY_ID[entry.primary]
     local catName = catMeta and catMeta.label or entry.primary
+    local locLabel = QB.Store.FormatLocationLabel(entry) or "Unknown"
     local lines = {
         string.format("|cFFFFD100Category:|r %s (%.0f%%)   |cFFFFD100Intent:|r %s   |cFFFFD100Ad:|r %.0f%%",
             catName, (entry.confidence or 0) * 100, res.intent or "GENERAL", (res.adScore or 0) * 100),
-        string.format("|cFFFFD100Player:|r %s (%s)   |cFFFFD100Channel:|r %s",
-            entry.senderShort, entry.senderClass or "Unknown", entry.channelBase or "Channel"),
-        string.format("|cFFFFD100Seen:|r ×%d (%s, sim %.2f)",
-            entry.repostCount or 1, entry.lastDedupeReason or "unique", entry.lastDedupeSim or 0),
+        string.format("|cFFFFD100Player:|r %s (%s)   |cFFFFD100Location:|r %s",
+            entry.senderShort, entry.senderClass or "Unknown", locLabel),
+        string.format("|cFFFFD100Channel:|r %s   |cFFFFD100Seen:|r ×%d (%s, sim %.2f)",
+            entry.channelBase or "Channel", entry.repostCount or 1, entry.lastDedupeReason or "unique", entry.lastDedupeSim or 0),
         "",
         "|cFFFFD100Matched Signals:|r",
     }
@@ -181,6 +182,9 @@ local function OpenRowContextMenu(row, entry)
         end)
         root:CreateButton("Invite", function()
             QB.SafeAPI.InvitePlayer(entry.sender)
+        end)
+        root:CreateButton("Check Location (/who)", function()
+            QB.SafeAPI.WhoPlayer(entry.sender)
         end)
         root:CreateCheckbox("Favorite",
             function() return QB.Store.IsFavorite(entry.senderKey) end,
@@ -390,9 +394,13 @@ local function UpdateDetailAndActions()
         local age = math.max(0, now - (entry.lastSeen or now))
         local parts = {
             "|cFF" .. hex .. entry.senderShort .. "|r",
-            entry.channelBase or "Channel",
-            QB.SafeAPI.FormatAge(age) .. " ago",
         }
+        local locLabel = QB.Store.FormatLocationLabel(entry)
+        if locLabel then
+            table.insert(parts, locLabel)
+        end
+        table.insert(parts, entry.channelBase or "Channel")
+        table.insert(parts, QB.SafeAPI.FormatAge(age) .. " ago")
         local wAge = QB.Store.GetWhisperedAge(entry.senderKey, now)
         if wAge then
             table.insert(parts, "Whispered " .. QB.SafeAPI.FormatAge(wAge) .. " ago")
@@ -455,18 +463,26 @@ local function InitRow(row, entry)
 
         local nameFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         nameFS:SetPoint("LEFT", 6, 0)
-        nameFS:SetWidth(122)
+        nameFS:SetWidth(118)
         nameFS:SetJustifyH("LEFT")
         nameFS:SetWordWrap(false)
         row.nameFS = nameFS
 
         local actFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         actFS:SetPoint("LEFT", nameFS, "RIGHT", 6, 0)
-        actFS:SetWidth(142)
+        actFS:SetWidth(130)
         actFS:SetJustifyH("LEFT")
         actFS:SetWordWrap(false)
         actFS:SetTextColor(0.95, 0.84, 0.52)
         row.actFS = actFS
+
+        local locFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        locFS:SetPoint("LEFT", actFS, "RIGHT", 6, 0)
+        locFS:SetWidth(104)
+        locFS:SetJustifyH("LEFT")
+        locFS:SetWordWrap(false)
+        locFS:SetTextColor(0.76, 0.78, 0.80)
+        row.locFS = locFS
 
         local ageFS = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         ageFS:SetPoint("RIGHT", -6, 0)
@@ -476,7 +492,7 @@ local function InitRow(row, entry)
         row.ageFS = ageFS
 
         local msgFS = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        msgFS:SetPoint("LEFT", actFS, "RIGHT", 6, 0)
+        msgFS:SetPoint("LEFT", locFS, "RIGHT", 6, 0)
         msgFS:SetPoint("RIGHT", ageFS, "LEFT", -6, 0)
         msgFS:SetJustifyH("LEFT")
         msgFS:SetWordWrap(false)
@@ -506,9 +522,15 @@ local function InitRow(row, entry)
             local e = self.entry
             local hex = QB.SafeAPI.GetClassHex(e.senderClass)
             local age = math.max(0, QB.SafeAPI.Now() - (e.lastSeen or QB.SafeAPI.Now()))
+            local locLabel = QB.Store.FormatLocationLabel(e)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine("|cFF" .. hex .. e.senderShort .. "|r")
             GameTooltip:AddLine(e.rawText or "", 1, 1, 1, true)
+            if e.result and e.result.locations and #e.result.locations > 1 then
+                GameTooltip:AddLine("Locations: " .. table.concat(e.result.locations, ", "), 0.76, 0.78, 0.80, true)
+            elseif locLabel then
+                GameTooltip:AddLine("Location: " .. locLabel, 0.76, 0.78, 0.80)
+            end
             GameTooltip:AddLine((e.channelBase or "Channel") .. " · " .. QB.SafeAPI.FormatAge(age) .. " ago", 0.65, 0.65, 0.65)
             GameTooltip:Show()
         end)
@@ -525,9 +547,17 @@ local function InitRow(row, entry)
     local isFav = QB.Store.IsFavorite(entry.senderKey)
     local hex = QB.SafeAPI.GetClassHex(entry.senderClass)
     local star = isFav and "|cFFFFD100★ |r" or ""
+    local locLabel = QB.Store.FormatLocationLabel(entry)
 
     row.nameFS:SetText(star .. "|cFF" .. hex .. entry.senderShort .. "|r")
     row.actFS:SetText(QB.Store.FormatActivityLabel(entry))
+    if locLabel then
+        row.locFS:SetText(locLabel)
+        row.locFS:SetTextColor(0.76, 0.78, 0.80)
+    else
+        row.locFS:SetText("—")
+        row.locFS:SetTextColor(0.50, 0.48, 0.45)
+    end
     row.msgFS:SetText(entry.rawText or "")
     row.ageFS:SetText(QB.SafeAPI.FormatAge(age))
     row:SetAlpha(age >= dimAge and 0.58 or 1.0)
@@ -674,7 +704,7 @@ function Window.Build()
     if mainFrame then return mainFrame end
 
     local f = CreateFrame("Frame", "QuietBoardFrame", UIParent, "PortraitFrameTemplate")
-    f:SetSize(640, 470)
+    f:SetSize(720, 470)
     f:SetPoint("CENTER")
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
@@ -766,9 +796,10 @@ function Window.Build()
         return b
     end
 
-    makeColHeader("Player",       "sender",   "TOPLEFT",  10, 122, "LEFT")
-    makeColHeader("Activity",     "activity", "TOPLEFT", 138, 142, "LEFT")
-    makeColHeader("Announcement", nil,        "TOPLEFT", 286, 240, "LEFT")
+    makeColHeader("Player",       "sender",   "TOPLEFT",  10, 118, "LEFT")
+    makeColHeader("Activity",     "activity", "TOPLEFT", 134, 130, "LEFT")
+    makeColHeader("Location",     "location", "TOPLEFT", 270, 104, "LEFT")
+    makeColHeader("Announcement", nil,        "TOPLEFT", 380, 240, "LEFT")
     makeColHeader("Age",          "age",      "TOPRIGHT", -28, 42, "RIGHT")
 
     -- Virtualized Native WowScrollBoxList + MinimalScrollBar
@@ -903,10 +934,10 @@ function Window.Build()
         fs:SetJustifyH(justify or "CENTER")
         fs:SetText(text)
     end
-    makeFilterHdr("Category",     14, 230, "LEFT")
-    makeFilterHdr("Always Show", 265, 100, "CENTER")
-    makeFilterHdr("Quiet (1x)",  385, 100, "CENTER")
-    makeFilterHdr("Silence",     505, 100, "CENTER")
+    makeFilterHdr("Category",     14, 270, "LEFT")
+    makeFilterHdr("Always Show", 315, 105, "CENTER")
+    makeFilterHdr("Quiet (1x)",  440, 105, "CENTER")
+    makeFilterHdr("Silence",     565, 105, "CENTER")
 
     filterPolicyRows = {}
     local rowY = -28
@@ -954,9 +985,9 @@ function Window.Build()
                 return cb
             end
 
-            local cbShow    = makeModeCheck(311, "ALWAYS_SHOW", "Always Show: never hide these messages in chat (still indexed on the Bulletin Board).")
-            local cbQuiet   = makeModeCheck(431, "DEDUPE",      "Quiet (1x): show the first post in chat, hide repeated announcements while refreshing the board.")
-            local cbSilence = makeModeCheck(551, "BOARD_ONLY",  "Silence: hide confirmed ads even on the first post while still capturing them on the Bulletin Board.")
+            local cbShow    = makeModeCheck(363, "ALWAYS_SHOW", "Always Show: never hide these messages in chat (still indexed on the Bulletin Board).")
+            local cbQuiet   = makeModeCheck(488, "DEDUPE",      "Quiet (1x): show the first post in chat, hide repeated announcements while refreshing the board.")
+            local cbSilence = makeModeCheck(613, "BOARD_ONLY",  "Silence: hide confirmed ads even on the first post while still capturing them on the Bulletin Board.")
 
             table.insert(filterPolicyRows, {
                 catId = cid,

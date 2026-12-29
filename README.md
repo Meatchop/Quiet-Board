@@ -6,12 +6,12 @@ Party, Raid, Guild, Officer, Instance, and Whisper chat are **never** touched �
 
 ---
 
-## Features (`v1.3.1`)
+## Features (`v1.3.2`)
 
 * **100% Native Blizzard UI (`16001` FrameXML)**
   * Built directly on Blizzard's `PortraitFrameTemplate`, `ShowUIPanel` docking, `SearchBoxTemplate`, `WowStyle1DropdownTemplate`, `WowStyle1FilterDropdownTemplate`, `InsetFrameTemplate`, `WowScrollBoxList` + `MinimalScrollBar`, hanging `PanelTabButtonTemplate` tabs (`Browse`, `Raids`, `Dungeons`, `PvP`, `Services`, `Guilds`, `Filters`), and `MenuUtil.CreateContextMenu` right-click menus.
   * Integrates natively with **Blizzard's Addon Compartment** (minimap drawer), **Options → Keybindings → AddOns** (`Toggle Bulletin Board`), and **Game Menu → Options → AddOns → QuietBoard** (`Settings.RegisterCanvasLayoutCategory`).
-  * Clean single-line scannable rows with live `listings · hidden` session counts, click-to-select bottom detail preview (including native clickable `[Item]` / `[Enchant]` / `[Spell]` hyperlinks), and classic `Whisper` / `Invite` action buttons.
+  * Clean single-line scannable rows (`Player`, `Activity`, sortable `Location`, `Announcement`, `Age`) with live `listings · hidden` session counts, click-to-select bottom detail preview (including native clickable `[Item]` / `[Enchant]` / `[Spell]` hyperlinks), right-click `Check Location (/who)`, and classic `Whisper` / `Invite` action buttons.
 * **Per-Category Chat Filters (`Always Show` / `Quiet (1x)` / `Silence`)**
   * Dedicated **`Filters`** tab lets you toggle every category (including Raids, Dungeons, and PvP & Battlegrounds) independently between **Always Show**, **Quiet (1x)** (show first post, hide repeats), and **Silence** (hide confirmed ads even on the first post while still capturing them on the Bulletin Board), plus quick `All Quiet` / `Silence All` buttons.
   * **Ad-vs-Conversation Gate:** Silence mode only hides confirmed ads (`adScore`), protecting normal questions and casual public chat from false positives.

@@ -2,7 +2,7 @@ local ADDON_NAME, QB = ...
 _G.QuietBoard = QB
 
 QB.ADDON_NAME = ADDON_NAME
-QB.VERSION = "1.3.1"
+QB.VERSION = "1.3.2"
 
 -- Native WoW Keybindings UI localization globals (used by Bindings.xml)
 _G.BINDING_HEADER_QUIETBOARD = "QuietBoard"
@@ -249,7 +249,102 @@ end
 local exemptGroup   = {}
 local exemptGuild   = {}
 local exemptFriends = {}
+local senderZones   = {} -- [senderKey] = shortened zone string (passive Guild/Friend/Who cache)
 local playerSelfKey = nil
+
+local ZONE_SHORT_MAP = {
+    ["stormwind city"]      = "Stormwind",
+    ["eastern plaguelands"] = "E. Plaguelands",
+    ["western plaguelands"] = "W. Plaguelands",
+    ["blackrock mountain"]  = "Blackrock Mtn",
+    ["stranglethorn vale"]  = "Stranglethorn",
+    ["dustwallow marsh"]    = "Dustwallow",
+    ["thousand needles"]    = "1k Needles",
+    ["arathi highlands"]    = "Arathi",
+    ["hillsbrad foothills"] = "Hillsbrad",
+    ["stonetalon mountains"]= "Stonetalon",
+    ["redridge mountains"]  = "Redridge",
+    ["silverpine forest"]   = "Silverpine",
+    ["elwynn forest"]       = "Elwynn",
+    ["un'goro crater"]      = "Un'Goro",
+    ["the barrens"]         = "Barrens",
+    ["the hinterlands"]     = "Hinterlands",
+    ["the deadmines"]       = "Deadmines",
+    ["city of ironforge"]   = "Ironforge",
+}
+
+local NON_ZONE_CHANNEL_PATTERNS = {
+    "^english", "^deutsch", "^fran", "^espa", "^portugu", "^italiano",
+    "^world", "^trade", "^services", "^lookingforgroup", "^lfg", "^city$",
+    "^русск", "^한국", "^中文", "^综合", "^交易",
+}
+
+function SafeAPI.ShortenZoneName(zone)
+    local z = SafeAPI.PlainStr(zone)
+    if not z then return nil end
+    z = string_match(z, "^%s*(.-)%s*$")
+    if not z or z == "" then return nil end
+    local mapped = ZONE_SHORT_MAP[string_lower(z)]
+    if mapped then return mapped end
+    -- Strip trailing " City" (e.g. "Stormwind City" -> "Stormwind")
+    local stripped = string_gsub(z, "%s+[Cc]ity$", "")
+    return (stripped ~= "" and stripped) or z
+end
+
+function SafeAPI.GetPlayerZone()
+    if type(_G.GetRealZoneText) == "function" then
+        local ok, z = pcall(_G.GetRealZoneText)
+        if ok then
+            local s = SafeAPI.ShortenZoneName(z)
+            if s then return s end
+        end
+    end
+    if type(_G.GetZoneText) == "function" then
+        local ok, z = pcall(_G.GetZoneText)
+        if ok then
+            local s = SafeAPI.ShortenZoneName(z)
+            if s then return s end
+        end
+    end
+    return nil
+end
+
+function SafeAPI.ExtractChannelZone(channelBase, event)
+    if event == "CHAT_MSG_YELL" or event == "CHAT_MSG_SAY" then
+        return SafeAPI.GetPlayerZone()
+    end
+    local ch = SafeAPI.PlainStr(channelBase)
+    if not ch then return nil end
+    -- Match "<Prefix> - <Zone>" (e.g. "General - Stormwind City", "LocalDefense - Tanaris")
+    local suffix = string_match(ch, "%-%s*(.+)$")
+    if not suffix then return nil end
+    suffix = string_match(suffix, "^%s*(.-)%s*$")
+    if not suffix or suffix == "" then return nil end
+    local lower = (QB.Normalize and QB.Normalize.Utf8Fold and QB.Normalize.Utf8Fold(suffix)) or string_lower(suffix)
+    for i = 1, #NON_ZONE_CHANNEL_PATTERNS do
+        if lower:find(NON_ZONE_CHANNEL_PATTERNS[i]) then
+            return nil
+        end
+    end
+    return SafeAPI.ShortenZoneName(suffix)
+end
+
+function SafeAPI.GetSenderZone(senderKey)
+    if not senderKey then return nil end
+    return senderZones[senderKey]
+end
+
+function SafeAPI.WhoPlayer(sender)
+    local target = SafeAPI.ShortName(sender) or SafeAPI.PlainStr(sender)
+    if not target then return end
+    local query = 'n-"' .. target .. '"'
+    local fl = _G.C_FriendList
+    if fl and type(fl.SendWho) == "function" then
+        pcall(fl.SendWho, query)
+    elseif type(_G.SendWho) == "function" then
+        pcall(_G.SendWho, query)
+    end
+end
 
 function SafeAPI.RefreshSelf()
     local me = SafeAPI.GetPlayerName()
@@ -286,10 +381,16 @@ function SafeAPI.RefreshGuildCache()
     if not okN then return end
     total = SafeAPI.PlainNum(total) or 0
     for i = 1, total do
-        local ok, fullName = pcall(_G.GetGuildRosterInfo, i)
+        local ok, fullName, _, _, _, _, zone, _, _, isOnline = pcall(_G.GetGuildRosterInfo, i)
         if ok then
             local k = SafeAPI.SenderKey(fullName)
-            if k then exemptGuild[k] = true end
+            if k then
+                exemptGuild[k] = true
+                if not SafeAPI.IsSecret(isOnline) and isOnline then
+                    local z = SafeAPI.ShortenZoneName(zone)
+                    if z then senderZones[k] = z end
+                end
+            end
         end
     end
 end
@@ -304,10 +405,38 @@ function SafeAPI.RefreshFriendCache()
             local ok, info = pcall(fl.GetFriendInfoByIndex, i)
             if ok and type(info) == "table" then
                 local k = SafeAPI.SenderKey(info.name)
-                if k then exemptFriends[k] = true end
+                if k then
+                    exemptFriends[k] = true
+                    if not SafeAPI.IsSecret(info.connected) and info.connected then
+                        local z = SafeAPI.ShortenZoneName(info.area)
+                        if z then senderZones[k] = z end
+                    end
+                end
             end
         end
     end
+end
+
+function SafeAPI.RefreshWhoCache()
+    local fl = _G.C_FriendList
+    if not fl or type(fl.GetNumWhoResults) ~= "function" or type(fl.GetWhoInfo) ~= "function" then
+        return 0
+    end
+    local okN, count = pcall(fl.GetNumWhoResults)
+    count = (okN and SafeAPI.PlainNum(count)) or 0
+    local updated = 0
+    for i = 1, count do
+        local ok, info = pcall(fl.GetWhoInfo, i)
+        if ok and type(info) == "table" then
+            local k = SafeAPI.SenderKey(info.fullName)
+            local z = SafeAPI.ShortenZoneName(info.area)
+            if k and z then
+                senderZones[k] = z
+                updated = updated + 1
+            end
+        end
+    end
+    return updated
 end
 
 function SafeAPI.RefreshAllRosters()

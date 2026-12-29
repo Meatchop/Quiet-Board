@@ -154,6 +154,7 @@ function Store.Upsert(sender, senderKey, guid, channelBase, rawText, result, ded
         existing.channelBase = channelBase or existing.channelBase
         existing.rawText = rawText
         existing.guildTag = result.analysis.guildTag or existing.guildTag
+        existing.location = result.location or existing.location
         existing.result = result
         existing.primary = result.primary
         existing.confidence = result.confidence
@@ -181,6 +182,7 @@ function Store.Upsert(sender, senderKey, guid, channelBase, rawText, result, ded
         channelBase = channelBase or "Channel",
         rawText = rawText,
         guildTag = result.analysis.guildTag,
+        location = result.location,
         result = result,
         primary = result.primary,
         confidence = result.confidence,
@@ -257,6 +259,20 @@ function Store.IsEntryRaidSaved(entry)
         end
     end
     return false
+end
+
+function Store.FormatLocationLabel(entry)
+    if not entry then return nil end
+    if entry.location and entry.location ~= "" then
+        return entry.location
+    end
+    if entry.result and entry.result.location and entry.result.location ~= "" then
+        return entry.result.location
+    end
+    if QB.SafeAPI and QB.SafeAPI.GetSenderZone and entry.senderKey then
+        return QB.SafeAPI.GetSenderZone(entry.senderKey)
+    end
+    return nil
 end
 
 function Store.FormatActivityLabel(entry)
@@ -467,6 +483,7 @@ function Store.Query(filterState)
                 searchScore = searchScore,
                 fav = Store.IsFavorite(e.senderKey),
                 activity = Store.FormatActivityLabel(e),
+                location = Store.FormatLocationLabel(e) or "",
             })
         end
     end
@@ -485,6 +502,14 @@ function Store.Query(filterState)
             end
         elseif sortKey == "activity" then
             local la, lb = string_lower(a.activity), string_lower(b.activity)
+            if la ~= lb then
+                if sortAsc then return la < lb else return la > lb end
+            end
+        elseif sortKey == "location" then
+            local la, lb = string_lower(a.location), string_lower(b.location)
+            if (la == "") ~= (lb == "") then
+                return la ~= "" -- always keep unknown locations at the bottom
+            end
             if la ~= lb then
                 if sortAsc then return la < lb else return la > lb end
             end

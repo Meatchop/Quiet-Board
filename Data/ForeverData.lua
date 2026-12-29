@@ -254,6 +254,55 @@ for i = 1, #Data.BATTLEGROUNDS do
 end
 
 ---------------------------------------------------------------------------
+-- WoW Forever Cities, Hubs & World Zones (Location Column Extraction)
+-- strictAliases only match when uppercase in raw text or after a location preposition
+---------------------------------------------------------------------------
+
+Data.LOCATIONS = {
+    -- Major Cities
+    { id = "stormwind",    label = "Stormwind",      isCity = true, aliases = { "stormwind city", "stormwind", "sw", "sturmwind", "hurlevent", "ventormenta", "roccavento", "штормград", "шторм", "스톰윈드", "暴风城", "暴風城" } },
+    { id = "ironforge",    label = "Ironforge",      isCity = true, aliases = { "ironforge", "eisenschmiede", "forgefer", "forjaz", "altaforja", "стальгорн", "아이언포지", "铁炉堡", "鐵爐堡" }, strictAliases = { "if" } },
+    { id = "darnassus",    label = "Darnassus",      isCity = true, aliases = { "darnassus", "darn", "дарнас", "다르나서스", "达纳苏斯", "達納蘇斯" } },
+    { id = "orgrimmar",    label = "Orgrimmar",      isCity = true, aliases = { "orgrimmar", "org", "оргриммар", "орг", "오그리마", "奥格瑞玛", "奧格瑪" }, strictAliases = { "og" } },
+    { id = "undercity",    label = "Undercity",      isCity = true, aliases = { "undercity", "uc", "unterstadt", "fossoyeuse", "entranas", "cidade baixa", "подгород", "언더시티", "幽暗城" } },
+    { id = "thunder_bluff",label = "Thunder Bluff",  isCity = true, aliases = { "thunder bluff", "donnerfels", "pitons du tonnerre", "cima del trueno", "penhasco do trovao", "громовой утес", "썬더 블러프", "雷霆崖" }, strictAliases = { "tb" } },
+    { id = "dalaran",      label = "Dalaran",        isCity = true, aliases = { "dalaran", "даларан", "달라란", "达拉然", "達拉然" }, strictAliases = { "dala" } },
+    -- Major Neutral Hubs & Common Summon / World Zones
+    { id = "booty_bay",    label = "Booty Bay",      isCity = true, aliases = { "booty bay", "bb", "beutebucht", "baie du butin", "bahia del botin", "пиратская бухта", "무법항", "藏宝海湾", "藏寶海灣" } },
+    { id = "tanaris",      label = "Tanaris",        aliases = { "tanaris", "gadgetzan", "gadget", "танарис", "타나리스", "塔纳利斯", "塔納利斯" } },
+    { id = "epl",          label = "E. Plaguelands", aliases = { "eastern plaguelands", "epl", "light's hope", "lights hope", "lhc", "ostliche pestlander", "восточные чумные", "동부 역병지대", "东瘟疫", "東瘟疫" } },
+    { id = "wpl",          label = "W. Plaguelands", aliases = { "western plaguelands", "wpl", "chillwind", "westliche pestlander", "западные чумные", "서부 역병지대", "西瘟疫" } },
+    { id = "winterspring", label = "Winterspring",   aliases = { "winterspring", "everlook", "winterquell", "berceau de l'hiver", "cuna del invierno", "зимние ключи", "여명의 설원", "冬泉谷" }, strictAliases = { "ws" } },
+    { id = "felwood",      label = "Felwood",        aliases = { "felwood", "songflower", "teufelswald", "gangrebois", "frondavil", "оскверненный лес", "악령의 숲", "费伍德", "費伍德" } },
+    { id = "feralas",      label = "Feralas",        aliases = { "feralas", "feathermoon", "camp mojache", "diremaul", "dire maul", "фералас", "페랄라스", "菲拉斯" } },
+    { id = "moonglade",    label = "Moonglade",      aliases = { "moonglade", "mondlichtung", "reflet de lune", "claro de la luna", "лунная поляна", "달의 숲", "月光林地" } },
+    { id = "hyjal",        label = "Hyjal",          aliases = { "mount hyjal", "mt hyjal", "hyjal", "хиджал", "하이잘", "海加尔", "海加爾" } },
+    { id = "silithus",     label = "Silithus",       aliases = { "silithus", "cenarion hold", "силитус", "실리더스", "希利苏斯", "希利蘇斯" } },
+    { id = "blackrock",    label = "Blackrock Mtn",  aliases = { "blackrock mountain", "brm", "burning steppes", "searing gorge", "kargath", "thorium point", "черная гора", "검은바위 산", "黑石山" } },
+    { id = "stranglethorn",label = "Stranglethorn",  aliases = { "stranglethorn", "stv", "grom'gol", "gromgol", "yojamba", "тернистая долина", "가시덤불", "荆棘谷", "荊棘谷" } },
+    { id = "dustwallow",   label = "Dustwallow",     aliases = { "dustwallow", "theramore", "пылевые топи", "먼지진흙", "尘泥沼泽", "塵泥沼澤" } },
+    { id = "azshara",      label = "Azshara",        aliases = { "azshara", "азшара", "아즈샤라", "艾萨拉", "艾薩拉" } },
+    { id = "desolace",     label = "Desolace",       aliases = { "desolace", "пустоши", "잊혀진 땅", "凄凉之地", "淒涼之地" } },
+    { id = "barrens",      label = "Barrens",        aliases = { "barrens", "crossroads", "ratchet", "степи", "불모의 땅", "贫瘠之地", "貧瘠之地" } },
+    { id = "ashenvale",    label = "Ashenvale",      aliases = { "ashenvale", "astranaar", "splintertree", "ясенвый лес", "잿빛 골짜기", "灰谷" } },
+    { id = "hillsbrad",    label = "Hillsbrad",      aliases = { "hillsbrad", "southshore", "tarren mill", "хилсбрад", "언덕마루", "希尔斯布莱德" } },
+    { id = "wetlands",     label = "Wetlands",       aliases = { "wetlands", "menethil", "болотина", "저습지", "湿地", "濕地" } },
+    { id = "badlands",     label = "Badlands",       aliases = { "badlands", "бесплодные земли", "황야의 땅", "荒芜之地", "荒蕪之地" } },
+    { id = "un_goro",      label = "Un'Goro",        aliases = { "un'goro", "ungoro", "marshal's refuge", "ун'горо", "운고로", "安戈洛" } },
+    { id = "blasted_lands",label = "Blasted Lands",  aliases = { "blasted lands", "выжженные земли", "저주받은 땅", "诅咒之地", "詛咒之地" } },
+    { id = "swamp_sorrows",label = "Swamp of Sorrows",aliases = { "swamp of sorrows", "stonard", "болото печали", "슬픔의 늪", "悲伤沼泽", "悲傷沼澤" } },
+    { id = "hinterlands",  label = "Hinterlands",    aliases = { "hinterlands", "aerie peak", "revantusk", "внутренние земли", "동부 내륙지", "辛特兰", "辛特蘭" } },
+    { id = "arathi",       label = "Arathi",         aliases = { "arathi highlands", "refuge pointe", "hammerfall", "нагорье арати", "아라시 고원", "阿拉希高地" } },
+    { id = "westfall",     label = "Westfall",       aliases = { "westfall", "sentinel hill", "западный край", "서부 몰락지대", "西部荒野" } },
+    { id = "duskwood",     label = "Duskwood",       aliases = { "duskwood", "darkshire", "сумеречный лес", "그늘숲", "暮色森林" } },
+    { id = "redridge",     label = "Redridge",       aliases = { "redridge", "lakeshire", "красногорье", "붉은마루", "赤脊山" } },
+    { id = "darkshore",    label = "Darkshore",      aliases = { "darkshore", "auberdine", "темные берега", "어둠해안", "黑海岸" } },
+    { id = "silverpine",   label = "Silverpine",     aliases = { "silverpine", "sepulcher", "серебряный бор", "은빛소나무", "银松森林" } },
+    { id = "thousand_needles", label = "1k Needles", aliases = { "thousand needles", "shimmering flats", "тысяча игл", "버섯구름", "千针石林" } },
+    { id = "stonetalon",   label = "Stonetalon",     aliases = { "stonetalon", "когтистые горы", "돌발톱", "石爪山脉" } },
+}
+
+---------------------------------------------------------------------------
 -- Contextual Sub-Filter Chips per Category
 ---------------------------------------------------------------------------
 
