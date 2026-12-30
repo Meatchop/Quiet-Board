@@ -13,24 +13,25 @@ local EVENT_TO_CHAN_KEY = {
 
 local function ResolveCategoryPolicy(result)
     local policies = (QB.db and QB.db.policies) or QB.DEFAULTS.policies
-    -- If ANY matched category is ALWAYS_SHOW (e.g. World Buffs), respect it first
-    if result and result.matched then
-        for catId in pairs(result.matched) do
-            if policies[catId] == "ALWAYS_SHOW" then
-                return "ALWAYS_SHOW"
-            end
+    local group = (QB.Data and QB.Data.ResolveBoardGroup) and QB.Data.ResolveBoardGroup(result) or "other"
+
+    -- Hybrid summon + mage ad: respect ALWAYS_SHOW first, then BOARD_ONLY across both groups
+    if result and result.primary == "summons" and result.isSummon and result.isMageService then
+        local pSumm = policies.summons or "DEDUPE"
+        local pMage = policies.mage or "DEDUPE"
+        if pSumm == "ALWAYS_SHOW" or pMage == "ALWAYS_SHOW" then
+            return "ALWAYS_SHOW", group
+        elseif pSumm == "BOARD_ONLY" or pMage == "BOARD_ONLY" then
+            return "BOARD_ONLY", group
         end
-        -- Otherwise if primary or any matched category is BOARD_ONLY, route silently
-        if policies[result.primary] == "BOARD_ONLY" then
-            return "BOARD_ONLY"
-        end
-        for catId in pairs(result.matched) do
-            if policies[catId] == "BOARD_ONLY" then
-                return "BOARD_ONLY"
-            end
-        end
+        return "DEDUPE", group
     end
-    return (policies[result and result.primary or "other"]) or "DEDUPE"
+
+    local policy = policies[group] or "DEDUPE"
+    if group == "other" and policy == "BOARD_ONLY" then
+        policy = "DEDUPE"
+    end
+    return policy, group
 end
 
 -- Core processing function (also directly callable by Test/DryRun.lua)
@@ -109,17 +110,17 @@ function ChatHook.ProcessPublicMessage(event, rawText, sender, channelBase, line
         QB.Store.CaptureSample(text, result.analysis.senderClass, chanDisplay, result.primary)
     end
 
-    -- Determine chat visibility based on Pause state + Per-Category Policy + Dedupe
+    -- Determine chat visibility based on Pause state + Per-Tab Policy + Dedupe
     local shouldHide = false
-    local policy = ResolveCategoryPolicy(result)
+    local policy, boardGroup = ResolveCategoryPolicy(result)
 
     if not db.paused then
         if policy == "ALWAYS_SHOW" then
             shouldHide = false
         elseif policy == "BOARD_ONLY" then
-            -- Silence mode: hide confirmed ads on the very first post;
-            -- never silence unclassified casual conversation or questions
-            if result.primary ~= "other" and result.isAd then
+            -- Silence mode: hide confirmed ads on the very first post for the 5 board tabs;
+            -- never silence Other (LFM, buffs, general chat) on first post
+            if boardGroup ~= "other" and result.isAd then
                 shouldHide = true
             elseif isRepeat then
                 shouldHide = true

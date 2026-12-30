@@ -38,8 +38,36 @@ end
 ---------------------------------------------------------------------------
 
 local MAX_SENDER_HISTORY = 4
-local senderHistory = {}  -- [senderKey] = { { time, hash, tokenSet, vector, vectorHits, primary, isUrgent, shortCount } }
-local syndicateHistory = {} -- array of { time, hash, vector, vectorHits, primary, senderKey, altSenders = {}, key }
+local senderHistory = {}    -- [senderKey] = { { time, hash, linkSig, tokenSet, vector, vectorHits, primary, boardGroup, location, guildTag, isUrgent, raids, dungeons, battlegrounds } }
+local syndicateHistory = {} -- array of { time, hash, linkSig, tokenSet, primary, boardGroup, senderKey, altSenders = {}, key }
+
+local function LinkSignature(linkInfo)
+    if not linkInfo or not linkInfo.ids or #linkInfo.ids == 0 then
+        return ""
+    end
+    local copy = {}
+    for i = 1, #linkInfo.ids do
+        copy[i] = linkInfo.ids[i]
+    end
+    table.sort(copy)
+    return table.concat(copy, ",")
+end
+
+local function SharesLocation(a, b)
+    if not a or not b then return false end
+    if a.location and b.location and a.location == b.location then
+        return true
+    end
+    local la, lb = a.locations, b.locations
+    if la and lb and #la > 0 and #lb > 0 then
+        for i = 1, #la do
+            for j = 1, #lb do
+                if la[i] == lb[j] then return true end
+            end
+        end
+    end
+    return false
+end
 
 function Deduper.Reset()
     lineCache = {}
@@ -84,6 +112,8 @@ function Deduper.Check(senderKey, result, now)
     local semThresh = db.semanticThreshold or 0.86
     local jacThresh = db.jaccardThreshold or 0.78
     local minChars = db.minDedupeChars or 16
+    local linkSig = LinkSignature(analysis.linkInfo)
+    local boardGroup = (QB.Data and QB.Data.ResolveBoardGroup) and QB.Data.ResolveBoardGroup(result) or (result.primary or "other")
 
     local hist = senderHistory[senderKey]
     if not hist then
@@ -104,10 +134,15 @@ function Deduper.Check(senderKey, result, now)
         table_insert(hist, {
             time = now,
             hash = analysis.hash,
+            linkSig = linkSig,
             tokenSet = analysis.tokenSet,
             vector = result.vector,
             vectorHits = result.vectorHits,
             primary = result.primary,
+            boardGroup = boardGroup,
+            location = result.location,
+            locations = result.locations,
+            guildTag = analysis.guildTag,
             isUrgent = analysis.isUrgent,
         })
         if #hist > MAX_SENDER_HISTORY then table_remove(hist, 1) end
@@ -133,31 +168,42 @@ function Deduper.Check(senderKey, result, now)
                 break
             end
 
-            -- 24-dim semantic vector cosine similarity (catches reworded repeat ads!)
-            if result.vectorHits >= 2 and h.vectorHits >= 2 then
-                local cos = QB.Classifier.CosineSimilarity(result.vector, h.vector)
-                if cos >= semThresh and cos > bestSim then
-                    -- Guard against merging two different raids or two different dungeons
-                    local sameInstance = true
-                    if result.primary == "raids" and h.primary == "raids" and #result.raids > 0 and h.raids and #h.raids > 0 then
-                        sameInstance = (result.raids[1] == h.raids[1])
-                    elseif result.primary == "dungeons" and h.primary == "dungeons" and #result.dungeons > 0 and h.dungeons and #h.dungeons > 0 then
-                        sameInstance = (result.dungeons[1] == h.dungeons[1])
-                    end
-                    if sameInstance then
-                        matchedHist = h
-                        matchReason = "semantic"
-                        bestSim = cos
+            -- Different linked items/enchants from the same player are distinct listings
+            local differentLinks = (linkSig ~= "" and h.linkSig and h.linkSig ~= "" and linkSig ~= h.linkSig)
+            if not differentLinks then
+                -- Token Jaccard overlap (catches punctuation/icon/spot-number tweaks)
+                local jac = QB.Normalize.Jaccard(analysis.tokenSet, h.tokenSet)
+                if jac >= jacThresh and jac > bestSim then
+                    matchedHist = h
+                    matchReason = "jaccard"
+                    bestSim = jac
+                end
+
+                -- 24-dim semantic cosine (catches reworded repeat ads without collapsing
+                -- unrelated Trade items or different instances/destinations)
+                if result.primary ~= "trade" and h.primary ~= "trade"
+                    and boardGroup == h.boardGroup
+                    and result.vectorHits >= 2 and h.vectorHits >= 2 then
+                    local cos = QB.Classifier.CosineSimilarity(result.vector, h.vector)
+                    if cos >= semThresh and cos > bestSim then
+                        local sameInstance = true
+                        if result.primary == "raids" and h.primary == "raids" and #result.raids > 0 and h.raids and #h.raids > 0 then
+                            sameInstance = (result.raids[1] == h.raids[1])
+                        elseif result.primary == "dungeons" and h.primary == "dungeons" and #result.dungeons > 0 and h.dungeons and #h.dungeons > 0 then
+                            sameInstance = (result.dungeons[1] == h.dungeons[1])
+                        elseif result.primary == "pvp" and h.primary == "pvp" and #result.battlegrounds > 0 and h.battlegrounds and #h.battlegrounds > 0 then
+                            sameInstance = (result.battlegrounds[1] == h.battlegrounds[1])
+                        end
+                        local hasGrounding = (jac >= 0.25)
+                            or SharesLocation(result, h)
+                            or (analysis.guildTag and h.guildTag and analysis.guildTag == h.guildTag)
+                        if sameInstance and hasGrounding then
+                            matchedHist = h
+                            matchReason = "semantic"
+                            bestSim = cos
+                        end
                     end
                 end
-            end
-
-            -- Token Jaccard overlap (catches punctuation/icon/spot-number tweaks)
-            local jac = QB.Normalize.Jaccard(analysis.tokenSet, h.tokenSet)
-            if jac >= jacThresh and jac > bestSim then
-                matchedHist = h
-                matchReason = "jaccard"
-                bestSim = jac
             end
         end
     end
@@ -168,6 +214,7 @@ function Deduper.Check(senderKey, result, now)
             matchedHist.time = now
             matchedHist.isUrgent = true
             matchedHist.hash = analysis.hash
+            matchedHist.linkSig = linkSig
             matchedHist.tokenSet = analysis.tokenSet
             matchedHist.vector = result.vector
             return false, "delta_bypass", { similarity = bestSim }
@@ -182,56 +229,68 @@ function Deduper.Check(senderKey, result, now)
     table_insert(hist, {
         time = now,
         hash = analysis.hash,
+        linkSig = linkSig,
         tokenSet = analysis.tokenSet,
         vector = result.vector,
         vectorHits = result.vectorHits,
         primary = result.primary,
+        boardGroup = boardGroup,
+        location = result.location,
+        locations = result.locations,
+        guildTag = analysis.guildTag,
         isUrgent = analysis.isUrgent,
         raids = result.raids,
         dungeons = result.dungeons,
+        battlegrounds = result.battlegrounds,
     })
     if #hist > MAX_SENDER_HISTORY then
         table_remove(hist, 1)
     end
 
-    -- 3. Optional cross-alt syndicate dedupe (only long OFFER/RECRUIT ads >= 35 chars)
+    -- 3. Optional cross-alt syndicate dedupe (strict exact hash or >= 88% token wording match only;
+    --    never uses coarse category vectors so unrelated players are never suppressed)
     if db.crossAltDedupe and analysis.nonLinkLen >= 35 and (result.intent == "OFFER" or result.intent == "RECRUIT") then
         local altWindow = db.crossAltWindow or 90
         for i = #syndicateHistory, 1, -1 do
             local s = syndicateHistory[i]
-            if (now - s.time) <= altWindow and s.primary == result.primary and s.senderKey ~= senderKey then
-                local isSame = (s.hash == analysis.hash)
-                local sim = isSame and 1.0 or 0
-                if not isSame and result.vectorHits >= 3 and s.vectorHits >= 3 then
-                    sim = QB.Classifier.CosineSimilarity(result.vector, s.vector)
-                    if sim >= 0.92 then isSame = true end
-                end
-                if isSame then
-                    s.time = now
-                    s.altSenders[senderKey] = true
-                    local altCount = 0
-                    for _ in pairs(s.altSenders) do altCount = altCount + 1 end
-                    return true, "cross_alt", {
-                        similarity = sim,
-                        syndicateKey = s.key,
-                        altCount = altCount,
-                    }
+            if (now - s.time) <= altWindow and s.boardGroup == boardGroup and s.senderKey ~= senderKey then
+                local differentLinks = (linkSig ~= "" and s.linkSig and s.linkSig ~= "" and linkSig ~= s.linkSig)
+                if not differentLinks then
+                    local isSame = (s.hash == analysis.hash)
+                    local sim = isSame and 1.0 or 0
+                    if not isSame and s.tokenSet then
+                        sim = QB.Normalize.Jaccard(analysis.tokenSet, s.tokenSet)
+                        if sim >= 0.88 then isSame = true end
+                    end
+                    if isSame then
+                        s.time = now
+                        s.altSenders[senderKey] = true
+                        local altCount = 0
+                        for _ in pairs(s.altSenders) do altCount = altCount + 1 end
+                        return true, "cross_alt", {
+                            similarity = sim,
+                            syndicateKey = s.key,
+                            altCount = altCount,
+                        }
+                    end
                 end
             end
         end
 
-        local synKey = "syn:" .. tostring(result.primary) .. ":" .. tostring(analysis.hash)
+        -- Reuse the first sender's real Store key so true cross-alt duplicates update in-place
+        local firstEntryKey = senderKey .. ":" .. (result.primary or "other")
         local alts = {}
         alts[senderKey] = true
         table_insert(syndicateHistory, {
             time = now,
             hash = analysis.hash,
-            vector = result.vector,
-            vectorHits = result.vectorHits,
+            linkSig = linkSig,
+            tokenSet = analysis.tokenSet,
             primary = result.primary,
+            boardGroup = boardGroup,
             senderKey = senderKey,
             altSenders = alts,
-            key = synKey,
+            key = firstEntryKey,
         })
         if #syndicateHistory > 64 then
             table_remove(syndicateHistory, 1)

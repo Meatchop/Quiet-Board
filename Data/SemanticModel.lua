@@ -182,7 +182,10 @@ Model.weights = {
         ["summon"] = 2.8, ["summons"] = 2.8, ["summ"] = 2.5, ["summs"] = 2.5, ["summoning"] = 2.7,
         ["taxi"] = 2.6, ["clicker"] = 2.4, ["clickers"] = 2.4, ["warlock_taxi"] = 3.0,
         ["portal"] = 2.8, ["portals"] = 2.8, ["port"] = 2.2, ["ports"] = 2.3,
-        ["water"] = 1.7, ["food"] = 1.3, ["mage_water"] = 2.6, ["mage_port"] = 2.8, ["mage_portal"] = 2.8,
+        ["water"] = 1.9, ["food"] = 1.5, ["drinks"] = 1.6, ["drink"] = 1.2,
+        ["conjured"] = 2.4, ["conjure"] = 2.2, ["crystal_water"] = 2.8, ["refreshment"] = 2.2,
+        ["bread"] = 1.4, ["biscuit"] = 1.5, ["mage_water"] = 2.8, ["mage_food"] = 2.6,
+        ["mage_port"] = 2.8, ["mage_portal"] = 2.8,
         ["teleport"] = 1.8, ["wuber"] = 2.4,
         ["booty_bay"] = 1.3, ["bb"] = 0.9, ["felwood"] = 1.1, ["songflower"] = 0.8,
         ["winterspring"] = 1.1, ["tanaris"] = 1.2, ["gadgetzan"] = 1.1, ["silithus"] = 1.1,
@@ -285,7 +288,9 @@ Model.weights = {
         ["arcane_crystal"] = 2.2, ["righteous_orb"] = 2.0, ["herb"] = 1.4, ["herbs"] = 1.4, ["ore"] = 1.4,
         ["#wts"] = 0.8, ["#wtb"] = 0.8,
         -- Suppress trade tag when it's clearly a specialized service or raid/guild
-        ["summon"] = -1.6, ["portal"] = -1.6, ["lockbox"] = -1.8, ["enchant"] = -1.4,
+        ["summon"] = -1.6, ["portal"] = -1.6, ["portals"] = -1.6, ["lockbox"] = -1.8, ["enchant"] = -1.4,
+        ["mage_water"] = -2.2, ["mage_food"] = -2.2, ["mage_port"] = -2.0, ["mage_portal"] = -2.0,
+        ["conjured"] = -1.8, ["crystal_water"] = -2.0,
         ["for_hire"] = -1.8, ["recruiting"] = -2.2, ["__is_lfm"] = -1.5,
     },
 }

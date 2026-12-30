@@ -7,7 +7,6 @@ local mainFrame = nil
 local detailsDialog = nil
 local scrollBox = nil
 local scrollBar = nil
-local dungeonDropdown = nil
 local filterDropdown = nil
 local searchBox = nil
 local detailHeader = nil
@@ -29,20 +28,12 @@ local lastAgeTick = 0
 
 local function DefaultFilterState(tabId)
     return {
-        tab       = tabId or "all",
+        tab       = tabId or "trade",
         subCat    = "all",
-        raidId    = "all",
-        dungeonId = "all",
         intent    = "all",
-        svcRole   = "all",
-        summonSub = "all",
+        mageSub   = "all",
+        otherSub  = "all",
         guildVibe = "all",
-        nearLevel = false,
-        needTank  = false,
-        needHeal  = false,
-        hideHR    = false,
-        hideSaved = false,
-        hidePaid  = false,
         favOnly   = false,
         search    = "",
         sortKey   = "age",
@@ -50,38 +41,16 @@ local function DefaultFilterState(tabId)
     }
 end
 
-Window.filterState = DefaultFilterState("all")
+Window.filterState = DefaultFilterState("trade")
 
 local function IsDefaultFilter()
     local fs = Window.filterState
     return fs.subCat == "all"
-        and fs.raidId == "all"
-        and fs.dungeonId == "all"
         and fs.intent == "all"
-        and fs.svcRole == "all"
-        and fs.summonSub == "all"
+        and fs.mageSub == "all"
+        and fs.otherSub == "all"
         and fs.guildVibe == "all"
-        and not fs.nearLevel
-        and not fs.needTank
-        and not fs.needHeal
-        and not fs.hideHR
-        and not fs.hideSaved
-        and not fs.hidePaid
         and not fs.favOnly
-end
-
-local function UpdateDungeonDropdownText()
-    if not dungeonDropdown then return end
-    local did = Window.filterState.dungeonId or "all"
-    local label = "All Dungeons"
-    if did ~= "all" and QB.Data.DUNGEON_BY_ID and QB.Data.DUNGEON_BY_ID[did] then
-        label = QB.Data.DUNGEON_BY_ID[did].name
-    end
-    if dungeonDropdown.OverrideText then
-        dungeonDropdown:OverrideText(label)
-    elseif dungeonDropdown.SetDefaultText then
-        dungeonDropdown:SetDefaultText(label)
-    end
 end
 
 local function ResetTabFilters()
@@ -93,7 +62,6 @@ local function ResetTabFilters()
     Window.filterState.search = curSearch
     Window.filterState.sortKey = curSort
     Window.filterState.sortAsc = curAsc
-    UpdateDungeonDropdownText()
 end
 
 local function GetSelectedEntry()
@@ -197,17 +165,17 @@ local function OpenRowContextMenu(row, entry)
             QB.Store.MuteSender(entry.senderKey, entry.senderShort, true)
         end)
         root:CreateDivider()
-        local moveSub = root:CreateButton("Move to Category")
-        for _, cat in ipairs(QB.Data.CATEGORIES) do
-            if not cat.isVirtual then
-                local cid = cat.id
-                moveSub:CreateRadio(cat.label,
-                    function() return entry.primary == cid end,
-                    function()
-                        QB.Classifier.ApplyFeedback(entry, cid)
-                        QB.Store.Notify()
-                    end)
-            end
+        local moveSub = root:CreateButton("Move to Tab")
+        local curGroup = QB.Data.ResolveBoardGroup(entry.result)
+        for _, grp in ipairs(QB.Data.FILTER_GROUPS) do
+            local gid = grp.id
+            local fcat = grp.feedbackCat
+            moveSub:CreateRadio(grp.label,
+                function() return curGroup == gid end,
+                function()
+                    QB.Classifier.ApplyFeedback(entry, fcat, gid)
+                    QB.Store.Notify()
+                end)
         end
         root:CreateButton("Listing Details", function()
             ShowListingDetails(entry)
@@ -218,45 +186,6 @@ end
 ---------------------------------------------------------------------------
 -- Native Filter Dropdown Menu Setup (WowStyle1FilterDropdownTemplate)
 ---------------------------------------------------------------------------
-
-local function SetupDungeonDropdown()
-    if not dungeonDropdown or type(dungeonDropdown.SetupMenu) ~= "function" then return end
-
-    dungeonDropdown:SetupMenu(function(_, root)
-        if root.SetScrollMode then
-            root:SetScrollMode(400)
-        end
-        local fs = Window.filterState
-        local function selectDungeon(id)
-            fs.dungeonId = id
-            UpdateDungeonDropdownText()
-            if filterDropdown and filterDropdown.ValidateResetState then
-                pcall(filterDropdown.ValidateResetState, filterDropdown)
-            end
-            Window.Refresh()
-        end
-
-        root:CreateRadio("All Dungeons",
-            function() return (fs.dungeonId or "all") == "all" end,
-            function() selectDungeon("all") end)
-
-        local brackets = QB.Data.DUNGEON_BRACKETS or {}
-        for _, br in ipairs(brackets) do
-            root:CreateDivider()
-            root:CreateTitle("|cFF8E887E" .. br.label .. "|r")
-            for _, dng in ipairs(QB.Data.DUNGEONS) do
-                if dng.minLvl >= br.minStart and dng.minLvl <= br.maxStart then
-                    local did = dng.id
-                    local lbl = string.format("%s  |cFF888580(%d-%d)|r", dng.name, dng.minLvl, dng.maxLvl)
-                    root:CreateRadio(lbl,
-                        function() return fs.dungeonId == did end,
-                        function() selectDungeon(did) end)
-                end
-            end
-        end
-    end)
-    UpdateDungeonDropdownText()
-end
 
 local function SetupFilterDropdown()
     if not filterDropdown or type(filterDropdown.SetupMenu) ~= "function" then return end
@@ -286,14 +215,28 @@ local function SetupFilterDropdown()
                 function() fs[field] = not fs[field]; Window.Refresh() end)
         end
 
-        if tab == "all" then
-            root:CreateTitle("Category")
-            addRadio(root, "All Categories", "subCat", "all")
-            for _, cat in ipairs(QB.Data.CATEGORIES) do
-                if not cat.isVirtual then
-                    addRadio(root, cat.label, "subCat", cat.id)
-                end
-            end
+        if tab == "trade" then
+            root:CreateTitle("Trade Type")
+            addRadio(root, "All Trade (WTS / WTB)", "intent", "all")
+            addRadio(root, "WTS (Selling Only)", "intent", "OFFER")
+            addRadio(root, "WTB (Buying Only)", "intent", "SEEK")
+            root:CreateDivider()
+            addCheck(root, "Favorites Only", "favOnly")
+
+        elseif tab == "summons" then
+            root:CreateTitle("Intent")
+            addRadio(root, "Any Intent", "intent", "all")
+            addRadio(root, "Offering Summons", "intent", "OFFER")
+            addRadio(root, "Seeking Summons", "intent", "SEEK")
+            root:CreateDivider()
+            addCheck(root, "Favorites Only", "favOnly")
+
+        elseif tab == "mage" then
+            root:CreateTitle("Mage Service")
+            addRadio(root, "All Mage Services", "mageSub", "all")
+            addRadio(root, "Portals Only", "mageSub", "portal")
+            addRadio(root, "Food & Water Only", "mageSub", "foodwater")
+            addRadio(root, "Boosts & Other", "mageSub", "other")
             root:CreateDivider()
             root:CreateTitle("Intent")
             addRadio(root, "Any Intent", "intent", "all")
@@ -302,69 +245,17 @@ local function SetupFilterDropdown()
             root:CreateDivider()
             addCheck(root, "Favorites Only", "favOnly")
 
-        elseif tab == "raids" then
-            root:CreateTitle("Raid")
-            addRadio(root, "All Raids", "raidId", "all")
-            for _, raid in ipairs(QB.Data.RAIDS) do
-                addRadio(root, raid.name, "raidId", raid.id)
-            end
-            root:CreateDivider()
-            root:CreateTitle("Requirements")
-            addCheck(root, "Need Tank", "needTank")
-            addCheck(root, "Need Heal", "needHeal")
-            addCheck(root, "Hide Hard-Reserves", "hideHR")
-            addCheck(root, "Hide Saved Raids", "hideSaved")
-            root:CreateDivider()
-            addCheck(root, "Favorites Only", "favOnly")
-
-        elseif tab == "dungeons" then
-            root:CreateTitle("Requirements")
-            addCheck(root, "Near My Level", "nearLevel")
-            addCheck(root, "Need Tank", "needTank")
-            addCheck(root, "Need Heal", "needHeal")
-            addCheck(root, "Hide Paid Services", "hidePaid")
-            root:CreateDivider()
-            addCheck(root, "Favorites Only", "favOnly")
-
-        elseif tab == "pvp" then
-            root:CreateTitle("Battleground")
-            addRadio(root, "All PvP & Battlegrounds", "raidId", "all")
-            addRadio(root, "Warsong Gulch (WSG)", "raidId", "bg_wsg")
-            addRadio(root, "Arathi Basin (AB)", "raidId", "bg_ab")
-            addRadio(root, "Darkspear Islands (DI)", "raidId", "bg_di")
-            addRadio(root, "Alterac Valley (AV)", "raidId", "bg_av")
-            addRadio(root, "World PvP / Arena", "raidId", "bg_wpvp")
-            root:CreateDivider()
-            root:CreateTitle("Requirements")
-            addCheck(root, "Near My Level", "nearLevel")
-            addCheck(root, "Need Tank / FC", "needTank")
-            addCheck(root, "Need Heal", "needHeal")
-            root:CreateDivider()
-            addCheck(root, "Favorites Only", "favOnly")
-
-        elseif tab == "services" then
-            root:CreateTitle("Service Type")
-            addRadio(root, "All Services & Trade", "subCat", "all")
-            addRadio(root, "Tank / Heal Services", "subCat", "services")
-            addRadio(root, "Summons & Portals", "subCat", "summons")
+        elseif tab == "professions" then
+            root:CreateTitle("Profession Type")
+            addRadio(root, "All Professions", "subCat", "all")
             addRadio(root, "Enchanting", "subCat", "enchanting")
-            addRadio(root, "Lockboxes", "subCat", "lockboxes")
-            addRadio(root, "Professions", "subCat", "crafting")
-            addRadio(root, "World Buffs & Layers", "subCat", "buffs")
-            addRadio(root, "Trade (WTS / WTB)", "subCat", "trade")
+            addRadio(root, "Crafting (BS / LW / Tailor / Alch)", "subCat", "crafting")
+            addRadio(root, "Lockboxes & Lockpicking", "subCat", "lockboxes")
             root:CreateDivider()
             root:CreateTitle("Intent")
             addRadio(root, "Any Intent", "intent", "all")
             addRadio(root, "Offering Only", "intent", "OFFER")
             addRadio(root, "Seeking Only", "intent", "SEEK")
-            root:CreateDivider()
-            addRadio(root, "Any Role", "svcRole", "all")
-            addRadio(root, "Tank", "svcRole", "tank")
-            addRadio(root, "Healer", "svcRole", "heal")
-            root:CreateDivider()
-            addRadio(root, "Summons & Portals", "summonSub", "all")
-            addRadio(root, "Summons Only", "summonSub", "summon")
-            addRadio(root, "Portals & Food Only", "summonSub", "portal")
             root:CreateDivider()
             addCheck(root, "Favorites Only", "favOnly")
 
@@ -375,6 +266,17 @@ local function SetupFilterDropdown()
             addRadio(root, "Semi-HC", "guildVibe", "semihc")
             addRadio(root, "Hardcore", "guildVibe", "hardcore")
             addRadio(root, "PvP", "guildVibe", "pvp")
+            root:CreateDivider()
+            addCheck(root, "Favorites Only", "favOnly")
+
+        elseif tab == "other" then
+            root:CreateTitle("Listing Type")
+            addRadio(root, "All Other Listings", "otherSub", "all")
+            addRadio(root, "Raids & Dungeons", "otherSub", "groups")
+            addRadio(root, "PvP & Battlegrounds", "otherSub", "pvp")
+            addRadio(root, "Tank / Heal Services", "otherSub", "services")
+            addRadio(root, "World Buffs & Layers", "otherSub", "buffs")
+            addRadio(root, "General / Unclassified", "otherSub", "general")
             root:CreateDivider()
             addCheck(root, "Favorites Only", "favOnly")
         end
@@ -587,9 +489,14 @@ local function RefreshFilterMatrix()
     for i = 1, #filterPolicyRows do
         local r = filterPolicyRows[i]
         local pol = policies[r.catId] or "DEDUPE"
+        if not r.allowSilence and pol == "BOARD_ONLY" then
+            pol = "DEDUPE"
+        end
         r.cbShow:SetChecked(pol == "ALWAYS_SHOW")
         r.cbQuiet:SetChecked(pol == "DEDUPE")
-        r.cbSilence:SetChecked(pol == "BOARD_ONLY")
+        if r.cbSilence then
+            r.cbSilence:SetChecked(pol == "BOARD_ONLY")
+        end
     end
     if filterStatsText then
         filterStatsText:SetText(FormatHiddenSummary(true))
@@ -599,13 +506,12 @@ end
 function Window.SetAllAdPolicies(mode)
     if not QB.db then return end
     QB.db.policies = QB.db.policies or {}
-    for _, cat in ipairs(QB.Data.CATEGORIES) do
-        if not cat.isVirtual and cat.id ~= "other" then
-            if cat.id == "buffs" then
-                QB.db.policies[cat.id] = "ALWAYS_SHOW"
-            else
-                QB.db.policies[cat.id] = mode
-            end
+    for _, grp in ipairs(QB.Data.FILTER_GROUPS) do
+        if grp.allowSilence then
+            QB.db.policies[grp.id] = mode
+        else
+            -- Never silence Other (LFM, buffs, general chat) on first post
+            QB.db.policies[grp.id] = (mode == "ALWAYS_SHOW") and "ALWAYS_SHOW" or "DEDUPE"
         end
     end
     RefreshFilterMatrix()
@@ -652,9 +558,9 @@ end
 ---------------------------------------------------------------------------
 
 local function SelectBottomTab(tabId)
-    Window.filterState.tab = tabId
-    ResetTabFilters()
     local tabDef = QB.Data.NATIVE_TAB_BY_ID[tabId] or QB.Data.NATIVE_TABS[1]
+    Window.filterState.tab = tabDef.id
+    ResetTabFilters()
     local isFilters = tabDef.isFilters == true
 
     if mainFrame and mainFrame.SetTitle then
@@ -664,7 +570,7 @@ local function SelectBottomTab(tabId)
     end
     for i = 1, #bottomTabs do
         local tb = bottomTabs[i]
-        if tb._tabId == tabId then
+        if tb._tabId == tabDef.id then
             if PanelTemplates_SelectTab then PanelTemplates_SelectTab(tb) end
         else
             if PanelTemplates_DeselectTab then PanelTemplates_DeselectTab(tb) end
@@ -678,24 +584,11 @@ local function SelectBottomTab(tabId)
         filtersPanel:SetShown(isFilters)
     end
 
-    local isDungeons = (not isFilters) and (tabId == "dungeons")
-    if searchBox and filterDropdown then
-        if isDungeons and dungeonDropdown then
-            searchBox:SetSize(185, 20)
-            dungeonDropdown:Show()
-            filterDropdown:ClearAllPoints()
-            filterDropdown:SetPoint("LEFT", dungeonDropdown, "RIGHT", 8, 0)
-            SetupDungeonDropdown()
-        else
-            searchBox:SetSize(230, 20)
-            if dungeonDropdown then dungeonDropdown:Hide() end
-            filterDropdown:ClearAllPoints()
-            filterDropdown:SetPoint("LEFT", searchBox, "RIGHT", 8, 0)
-        end
-    end
-
     if not isFilters then
         SetupFilterDropdown()
+        if filterDropdown and filterDropdown.ValidateResetState then
+            pcall(filterDropdown.ValidateResetState, filterDropdown)
+        end
     end
     Window.Refresh()
 end
@@ -744,11 +637,6 @@ function Window.Build()
         Window.filterState.search = self:GetText() or ""
         Window.Refresh()
     end)
-
-    dungeonDropdown = CreateFrame("DropdownButton", "QuietBoardDungeonDropdown", f, "WowStyle1DropdownTemplate")
-    dungeonDropdown:SetSize(205, 22)
-    dungeonDropdown:SetPoint("LEFT", searchBox, "RIGHT", 8, 0)
-    dungeonDropdown:Hide()
 
     filterDropdown = CreateFrame("DropdownButton", "QuietBoardFilterDropdown", f, "WowStyle1FilterDropdownTemplate")
     filterDropdown:SetSize(96, 22)
@@ -824,6 +712,7 @@ function Window.Build()
     local detailInset = CreateFrame("Frame", nil, f, "InsetFrameTemplate")
     detailInset:SetPoint("TOPLEFT", listInset, "BOTTOMLEFT", 0, -4)
     detailInset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 36)
+    detailInset:SetClipsChildren(true)
     detailInset:SetHyperlinksEnabled(true)
 
     detailInset:SetScript("OnHyperlinkEnter", function(self, link)
@@ -853,6 +742,9 @@ function Window.Build()
     detailBody:SetJustifyH("LEFT")
     detailBody:SetJustifyV("TOP")
     detailBody:SetSpacing(2)
+    if detailBody.SetMaxLines then
+        detailBody:SetMaxLines(3)
+    end
 
     -- Bottom Action Bar (Calm count left, 2 primary native red buttons right)
     countText = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -940,72 +832,88 @@ function Window.Build()
     makeFilterHdr("Silence",     565, 105, "CENTER")
 
     filterPolicyRows = {}
-    local rowY = -28
-    local rowIdx = 0
-    for _, cat in ipairs(QB.Data.CATEGORIES) do
-        if not cat.isVirtual and cat.id ~= "other" then
-            rowIdx = rowIdx + 1
-            local cid = cat.id
-            local rFrame = CreateFrame("Frame", nil, fInset)
-            rFrame:SetHeight(30)
-            rFrame:SetPoint("TOPLEFT", fInset, "TOPLEFT", 4, rowY)
-            rFrame:SetPoint("TOPRIGHT", fInset, "TOPRIGHT", -4, rowY)
+    local rowY = -30
+    local rowHeight = 36
+    for rowIdx, grp in ipairs(QB.Data.FILTER_GROUPS) do
+        local cid = grp.id
+        local rFrame = CreateFrame("Frame", nil, fInset)
+        rFrame:SetHeight(rowHeight)
+        rFrame:SetPoint("TOPLEFT", fInset, "TOPLEFT", 4, rowY)
+        rFrame:SetPoint("TOPRIGHT", fInset, "TOPRIGHT", -4, rowY)
 
-            if (rowIdx % 2) == 0 then
-                local stripe = rFrame:CreateTexture(nil, "BACKGROUND")
-                stripe:SetAllPoints()
-                stripe:SetColorTexture(1, 1, 1, 0.025)
-            end
-
-            local lbl = rFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            lbl:SetPoint("LEFT", rFrame, "LEFT", 10, 0)
-            lbl:SetWidth(235)
-            lbl:SetJustifyH("LEFT")
-            lbl:SetText(cat.label)
-
-            local function makeModeCheck(xCenter, policyVal, tipText)
-                local cb = CreateFrame("CheckButton", nil, rFrame, "UICheckButtonTemplate")
-                cb:SetSize(24, 24)
-                cb:SetPoint("CENTER", rFrame, "LEFT", xCenter, 0)
-                cb:SetScript("OnClick", function()
-                    if QB.db then
-                        QB.db.policies = QB.db.policies or {}
-                        QB.db.policies[cid] = policyVal
-                    end
-                    QB.SafeAPI.PlaySound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
-                    RefreshFilterMatrix()
-                end)
-                cb:SetScript("OnEnter", function(self)
-                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                    GameTooltip:AddLine(cat.label, 1, 0.82, 0)
-                    GameTooltip:AddLine(tipText, 1, 1, 1, true)
-                    GameTooltip:Show()
-                end)
-                cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
-                return cb
-            end
-
-            local cbShow    = makeModeCheck(363, "ALWAYS_SHOW", "Always Show: never hide these messages in chat (still indexed on the Bulletin Board).")
-            local cbQuiet   = makeModeCheck(488, "DEDUPE",      "Quiet (1x): show the first post in chat, hide repeated announcements while refreshing the board.")
-            local cbSilence = makeModeCheck(613, "BOARD_ONLY",  "Silence: hide confirmed ads even on the first post while still capturing them on the Bulletin Board.")
-
-            table.insert(filterPolicyRows, {
-                catId = cid,
-                cbShow = cbShow,
-                cbQuiet = cbQuiet,
-                cbSilence = cbSilence,
-            })
-            rowY = rowY - 30
+        if (rowIdx % 2) == 0 then
+            local stripe = rFrame:CreateTexture(nil, "BACKGROUND")
+            stripe:SetAllPoints()
+            stripe:SetColorTexture(1, 1, 1, 0.025)
         end
+
+        local lbl = rFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        lbl:SetPoint("LEFT", rFrame, "LEFT", 10, 0)
+        lbl:SetWidth(250)
+        lbl:SetJustifyH("LEFT")
+        lbl:SetText(grp.label)
+
+        local function makeModeCheck(xCenter, policyVal, tipText)
+            local cb = CreateFrame("CheckButton", nil, rFrame, "UICheckButtonTemplate")
+            cb:SetSize(24, 24)
+            cb:SetPoint("CENTER", rFrame, "LEFT", xCenter, 0)
+            cb:SetScript("OnClick", function()
+                if QB.db then
+                    QB.db.policies = QB.db.policies or {}
+                    QB.db.policies[cid] = policyVal
+                end
+                QB.SafeAPI.PlaySound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
+                RefreshFilterMatrix()
+            end)
+            cb:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(grp.label, 1, 0.82, 0)
+                GameTooltip:AddLine(tipText, 1, 1, 1, true)
+                GameTooltip:Show()
+            end)
+            cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            return cb
+        end
+
+        local cbShow  = makeModeCheck(363, "ALWAYS_SHOW", "Always Show: never hide these messages in chat (still indexed on the Bulletin Board).")
+        local cbQuiet = makeModeCheck(488, "DEDUPE",      "Quiet (1x): show the first post in chat, hide repeated announcements while refreshing the board.")
+        local cbSilence = nil
+        if grp.allowSilence then
+            cbSilence = makeModeCheck(613, "BOARD_ONLY",  "Silence: hide confirmed ads even on the first post while still capturing them on the Bulletin Board.")
+        else
+            local dash = CreateFrame("Frame", nil, rFrame)
+            dash:SetSize(44, 24)
+            dash:SetPoint("CENTER", rFrame, "LEFT", 613, 0)
+            dash:EnableMouse(true)
+            local dashFS = dash:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            dashFS:SetPoint("CENTER")
+            dashFS:SetText("—")
+            dash:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(grp.label, 1, 0.82, 0)
+                GameTooltip:AddLine("Other includes LFM, world buffs, and casual public chat, so it is never silenced on the first post.", 1, 1, 1, true)
+                GameTooltip:Show()
+            end)
+            dash:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+
+        table.insert(filterPolicyRows, {
+            catId = cid,
+            allowSilence = grp.allowSilence,
+            cbShow = cbShow,
+            cbQuiet = cbQuiet,
+            cbSilence = cbSilence,
+        })
+        rowY = rowY - rowHeight
     end
 
     local filterFootnote = filtersPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     filterFootnote:SetPoint("BOTTOMLEFT", filtersPanel, "BOTTOMLEFT", 12, 11)
-    filterFootnote:SetText("Silence hides confirmed ads on the first post while keeping them on the Bulletin Board.")
+    filterFootnote:SetText("Silence hides confirmed ads on the first post while keeping them on their tab. Other is never silenced on first post.")
 
     filtersPanel:Hide()
 
-    -- 7 Hanging Native Bottom Tabs (PanelTabButtonTemplate)
+    -- Hanging Native Bottom Tabs (PanelTabButtonTemplate)
     local prevTab = nil
     for i = 1, #QB.Data.NATIVE_TABS do
         local td = QB.Data.NATIVE_TABS[i]
@@ -1013,10 +921,13 @@ function Window.Build()
         if i == 1 then
             tab:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 10, -30)
         else
-            tab:SetPoint("LEFT", prevTab, "RIGHT", 4, 0)
+            tab:SetPoint("LEFT", prevTab, "RIGHT", 2, 0)
         end
         tab:SetClampedToScreen(true)
         if tab.Text then tab.Text:SetText(td.label) else tab:SetText(td.label) end
+        if PanelTemplates_TabResize then
+            pcall(PanelTemplates_TabResize, tab, 0)
+        end
         tab._tabId = td.id
         tab:SetScript("OnClick", function()
             QB.SafeAPI.PlaySound("IG_CHARACTER_INFO_TAB", 841)
@@ -1025,13 +936,29 @@ function Window.Build()
         bottomTabs[i] = tab
         prevTab = tab
     end
+    if PanelTemplates_SetNumTabs then
+        pcall(PanelTemplates_SetNumTabs, f, #QB.Data.NATIVE_TABS)
+    end
+
+    local function RefreshVisibleAges()
+        if Window.filterState.tab == "filters" then return end
+        local now = QB.SafeAPI.Now()
+        local dimAge = (QB.db and QB.db.listingDimAge) or 300
+        if scrollBox and type(scrollBox.ForEachFrame) == "function" then
+            scrollBox:ForEachFrame(function(row)
+                if row.entry and row.ageFS then
+                    local age = math.max(0, now - (row.entry.lastSeen or now))
+                    row.ageFS:SetText(QB.SafeAPI.FormatAge(age))
+                    row:SetAlpha(age >= dimAge and 0.58 or 1.0)
+                end
+            end)
+        end
+        UpdateDetailAndActions()
+    end
 
     f:SetScript("OnShow", function()
         QB.SafeAPI.PlaySound("IG_CHARACTER_INFO_OPEN", 839)
         SetupFilterDropdown()
-        if Window.filterState.tab == "dungeons" then
-            SetupDungeonDropdown()
-        end
         Window.Refresh()
     end)
     f:SetScript("OnHide", function()
@@ -1044,8 +971,7 @@ function Window.Build()
             if needsRefresh then
                 Window.Refresh()
             else
-                -- Refresh visible relative timestamps cleanly
-                Window.Refresh()
+                RefreshVisibleAges()
             end
         end
     end)
@@ -1053,7 +979,7 @@ function Window.Build()
     f:Hide()
     mainFrame = f
 
-    SelectBottomTab("all")
+    SelectBottomTab("trade")
 
     QB.Store.Subscribe(function()
         if mainFrame and mainFrame:IsShown() then

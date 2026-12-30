@@ -31,6 +31,9 @@ DryRun.FIXTURES = {
     { sender = "Nethervex",   class = "WARLOCK", ch = "Trade",           msg = "{star} WTS Summons to Booty Bay, Dire Maul & Felwood — 5g fast clickers! {star}" },
     { sender = "Nethervex",   class = "WARLOCK", ch = "Trade",           msg = "Cheap warlock taxi to BB / Felwood / DM — 5 gold, ready now!" }, -- reworded repeat -> semantic dedupe!
     { sender = "Frostweave",  class = "MAGE",    ch = "Trade",           msg = "WTS Mage Portals to Stormwind / Ironforge / Darnassus + free water, tips appreciated!" },
+    { sender = "Chillbrew",   class = "MAGE",    ch = "Trade",           msg = "WTS Lvl 55 Conjured Water & Food @ Ironforge AH — 6 stacks 1g, tips welcome!" },
+    { sender = "Thirstybro",  class = "PRIEST",  ch = "Trade",           msg = "LF Mage in Stormwind for 6 stacks crystal water, tipping!" },
+    { sender = "Blizzrunner", class = "MAGE",    ch = "Trade",           msg = "WTS SM Armory & Cath 1-pull Mage Boost — 10g/run, FFA loot, fast clears!" },
     -- Multi-alt syndicate spam test
     { sender = "TaxiBotOne",  class = "WARLOCK", ch = "Trade",           msg = "WTS Express Summons to Winterspring, Silithus, Booty Bay and Felwood only 5g whisper inv" },
     { sender = "TaxiBotTwo",  class = "WARLOCK", ch = "Trade",           msg = "WTS Express Summons to Winterspring, Silithus, Booty Bay and Felwood only 5g whisper inv" }, -- cross-alt repeat!
@@ -161,18 +164,43 @@ SlashCmdList["QUIETBOARD"] = function(msg)
         QB.SafeAPI.Print("Chat Filters set to |cFFFFD100Quiet|r (show first post, hide repeats).")
     elseif cmd == "silence" then
         QB.Window.SetAllAdPolicies("BOARD_ONLY")
-        QB.SafeAPI.Print("Chat Filters set to |cFFFFD100Silence|r (hide confirmed ads on first post; World Buffs stay visible).")
+        QB.SafeAPI.Print("Chat Filters set to |cFFFFD100Silence|r for Trade, Summons, Mage, Professions, and Guilds (Other stays Quiet).")
     elseif cmd == "pause" then
         if QB.db then
             QB.db.paused = not QB.db.paused
             QB.SafeAPI.Print("Chat suppression " .. (QB.db.paused and "|cFFFF8844PAUSED|r" or "|cFF55EE88RESUMED|r"))
             if QB.Window.Refresh then QB.Window.Refresh() end
         end
+    elseif cmd == "status" or cmd == "stats" then
+        local counts = {}
+        for _, grp in ipairs(QB.Data.FILTER_GROUPS) do counts[grp.id] = 0 end
+        for i = 1, #QB.Store.entryList do
+            local g = QB.Data.ResolveBoardGroup(QB.Store.entryList[i].result)
+            counts[g] = (counts[g] or 0) + 1
+        end
+        local tabParts = {}
+        local polParts = {}
+        local pol = (QB.db and QB.db.policies) or QB.DEFAULTS.policies
+        local shortPol = { ALWAYS_SHOW = "Show", DEDUPE = "Quiet", BOARD_ONLY = "Silence" }
+        for _, grp in ipairs(QB.Data.FILTER_GROUPS) do
+            table.insert(tabParts, grp.short .. ": " .. tostring(counts[grp.id] or 0))
+            table.insert(polParts, grp.short .. "=" .. (shortPol[pol[grp.id] or "DEDUPE"] or "Quiet"))
+        end
+        local mutedN = 0
+        if QB.db and QB.db.muted then for _ in pairs(QB.db.muted) do mutedN = mutedN + 1 end end
+        for _ in pairs(QB.Store.mutedSession or {}) do mutedN = mutedN + 1 end
+        local total = QB.Store.totalProcessed or 0
+        local hidden = QB.Store.blockedCount or 0
+        local shown = math.max(0, total - hidden)
+        QB.SafeAPI.Print(string.format("Session: %d processed (%d shown, %d hidden)%s | Muted: %d",
+            total, shown, hidden, (QB.db and QB.db.paused) and " [PAUSED]" or "", mutedN))
+        QB.SafeAPI.Print("Board (" .. tostring(#QB.Store.entryList) .. "): " .. table.concat(tabParts, ", "))
+        QB.SafeAPI.Print("Policies: " .. table.concat(polParts, ", "))
     elseif cmd == "clear" then
         QB.Store.ClearAll()
         QB.Deduper.Reset()
         QB.SafeAPI.Print("Cleared listings and dedupe history.")
     else
-        QB.SafeAPI.Print("Commands: |cFF66D9EF/qb|r (window), |cFF66D9EF/qb quiet|r, |cFF66D9EF/qb silence|r, |cFF66D9EF/qb config|r, |cFF66D9EF/qb test|r, |cFF66D9EF/qb pause|r, |cFF66D9EF/qb clear|r")
+        QB.SafeAPI.Print("Commands: |cFF66D9EF/qb|r (window), |cFF66D9EF/qb status|r, |cFF66D9EF/qb quiet|r, |cFF66D9EF/qb silence|r, |cFF66D9EF/qb config|r, |cFF66D9EF/qb test|r, |cFF66D9EF/qb pause|r, |cFF66D9EF/qb clear|r")
     end
 end

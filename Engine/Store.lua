@@ -334,7 +334,20 @@ function Store.FormatActivityLabel(entry)
     end
 
     if entry.primary == "summons" then
-        local base = (res.isPortal and not res.isSummon) and "Portals & Food" or "Summons"
+        local base
+        if res.isMageBoost and not res.isPortal and not res.isFoodWater then
+            base = "Mage Boost"
+        elseif res.isPortal and res.isFoodWater then
+            base = "Portals & Food/Water"
+        elseif res.isFoodWater and not res.isSummon then
+            base = "Food & Water"
+        elseif res.isPortal and not res.isSummon then
+            base = "Portals"
+        elseif res.isMageService and not res.isSummon then
+            base = "Mage Service"
+        else
+            base = "Summons"
+        end
         if res.intent == "SEEK" then return base .. " · Seeking" end
         return base
     end
@@ -361,21 +374,17 @@ end
 
 function Store.Query(filterState)
     local fs = filterState or {}
-    local tab = fs.tab or "all"
+    local tab = fs.tab or "trade"
     local tabDef = QB.Data.NATIVE_TAB_BY_ID and QB.Data.NATIVE_TAB_BY_ID[tab]
-    local allowedCats = tabDef and tabDef.categories or nil
+    local boardGroup = tabDef and tabDef.boardGroup or nil
     local subCat = fs.subCat or "all"
-    local raidId = fs.raidId or "all"
-    local dungeonId = fs.dungeonId or "all"
     local intent = fs.intent or "all"
-    local svcRole = fs.svcRole or "all"
-    local summonSub = fs.summonSub or "all"
+    local mageSub = fs.mageSub or "all"
+    local otherSub = fs.otherSub or "all"
     local guildVibe = fs.guildVibe or "all"
     local search = fs.search or ""
     local sortKey = fs.sortKey or "age"
     local sortAsc = (fs.sortAsc ~= false)
-
-    local playerLvl = QB.SafeAPI.GetPlayerLevel()
 
     local results = {}
     for i = 1, #Store.entryList do
@@ -383,18 +392,14 @@ function Store.Query(filterState)
         local res = e.result
         local pass = true
 
-        -- 1. Bottom Tab group scope
-        if allowedCats then
-            local hit = allowedCats[e.primary] == true
-            if not hit and res and res.matched then
-                for cid in pairs(res.matched) do
-                    if allowedCats[cid] then hit = true; break end
-                end
+        -- 1. Bottom Tab group scope (every indexed listing maps cleanly to one of the 6 tabs)
+        if boardGroup then
+            if not QB.Data.MatchesBoardGroup(res, boardGroup) then
+                pass = false
             end
-            if not hit then pass = false end
         end
 
-        -- 2. Filter dropdown subtype category
+        -- 2. Filter dropdown subtype category (Professions tab)
         if pass and subCat ~= "all" then
             if not (res and (res.matched[subCat] or e.primary == subCat)) then
                 pass = false
@@ -409,57 +414,24 @@ function Store.Query(filterState)
                 if res.intent ~= intent then pass = false end
             end
 
-            if pass and raidId ~= "all" then
-                if raidId == "dungeons_only" then
-                    if not (res.matched.dungeons or e.primary == "dungeons") then pass = false end
-                elseif raidId == "pvp_only" then
-                    if not (res.matched.pvp or e.primary == "pvp") then pass = false end
-                elseif string.sub(raidId, 1, 3) == "bg_" then
-                    local wantBg = string.sub(raidId, 4)
-                    local hit = false
-                    for j = 1, #(res.battlegrounds or {}) do
-                        if res.battlegrounds[j] == wantBg then hit = true; break end
-                    end
-                    if not hit then pass = false end
-                else
-                    local hit = false
-                    for j = 1, #(res.raids or {}) do
-                        if res.raids[j] == raidId then hit = true; break end
-                    end
-                    if not hit then pass = false end
+            if pass and mageSub ~= "all" then
+                if mageSub == "portal" and not res.isPortal then pass = false end
+                if mageSub == "foodwater" and not res.isFoodWater then pass = false end
+                if mageSub == "other" and not res.isMageOther then pass = false end
+            end
+
+            if pass and otherSub ~= "all" then
+                if otherSub == "groups" then
+                    if e.primary ~= "raids" and e.primary ~= "dungeons" then pass = false end
+                elseif otherSub == "pvp" then
+                    if e.primary ~= "pvp" then pass = false end
+                elseif otherSub == "services" then
+                    if e.primary ~= "services" then pass = false end
+                elseif otherSub == "buffs" then
+                    if e.primary ~= "buffs" then pass = false end
+                elseif otherSub == "general" then
+                    if e.primary ~= "other" then pass = false end
                 end
-            end
-
-            if pass and dungeonId ~= "all" then
-                local hit = false
-                for j = 1, #(res.dungeons or {}) do
-                    if res.dungeons[j] == dungeonId then hit = true; break end
-                end
-                if not hit then pass = false end
-            end
-
-            if pass and fs.needTank and not (res.roles and res.roles.tank) then pass = false end
-            if pass and fs.needHeal and not (res.roles and res.roles.heal) then pass = false end
-            if pass and fs.hideHR and res.hasHR then pass = false end
-            if pass and fs.hideSaved and Store.IsEntryRaidSaved(e) then pass = false end
-            if pass and fs.hidePaid and res.isPaidService then pass = false end
-
-            if pass and fs.nearLevel then
-                if res.minLvl and res.maxLvl then
-                    if playerLvl < (res.minLvl - 3) or playerLvl > (res.maxLvl + 4) then
-                        pass = false
-                    end
-                end
-            end
-
-            if pass and svcRole ~= "all" then
-                if svcRole == "tank" and not (res.roles and res.roles.tank) then pass = false end
-                if svcRole == "heal" and not (res.roles and res.roles.heal) then pass = false end
-            end
-
-            if pass and summonSub ~= "all" then
-                if summonSub == "summon" and not res.isSummon then pass = false end
-                if summonSub == "portal" and not res.isPortal then pass = false end
             end
 
             if pass and guildVibe ~= "all" then

@@ -82,7 +82,7 @@ function SettingsUI.Init()
     scroll:SetPoint("BOTTOMRIGHT", -26, 4)
 
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(560, 1120)
+    content:SetSize(560, 1020)
     scroll:SetScrollChild(content)
 
     local title = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
@@ -152,15 +152,23 @@ function SettingsUI.Init()
     last = AddCheckbox(content, last, "Exempt Friends", nil,
         function() return QB.db.exemptFriends end, function(v) QB.db.exemptFriends = v end)
 
-    -- Section 3: Per-Category Chat Behavior
-    last = AddSectionHeader(content, last, "Per-Category Chat Behavior", -16)
-    for _, cat in ipairs(QB.Data.CATEGORIES) do
-        if not cat.isVirtual then
-            local cid = cat.id
-            last = AddDropdownRow(content, last, cat.label, QB.Data.POLICY_OPTIONS,
-                function() return QB.db.policies[cid] or "DEDUPE" end,
-                function(v) QB.db.policies[cid] = v end, 195)
-        end
+    -- Section 3: Per-Tab Chat Behavior (exact 1-to-1 match with Filters tab)
+    last = AddSectionHeader(content, last, "Per-Tab Chat Behavior", -16)
+    local policyDropdowns = {}
+    for _, grp in ipairs(QB.Data.FILTER_GROUPS) do
+        local gid = grp.id
+        local opts = grp.allowSilence and QB.Data.POLICY_OPTIONS or QB.Data.POLICY_OPTIONS_NO_SILENCE
+        last = AddDropdownRow(content, last, grp.label, opts,
+            function()
+                local v = (QB.db.policies and QB.db.policies[gid]) or "DEDUPE"
+                if not grp.allowSilence and v == "BOARD_ONLY" then v = "DEDUPE" end
+                return v
+            end,
+            function(v)
+                QB.db.policies[gid] = v
+                if QB.Window and QB.Window.Refresh then QB.Window.Refresh() end
+            end, 195)
+        table.insert(policyDropdowns, last.dropdown)
     end
 
     -- Section 4: Watchlist Alerts
@@ -304,6 +312,12 @@ function SettingsUI.Init()
     end)
 
     panel:SetScript("OnShow", function()
+        for i = 1, #policyDropdowns do
+            local dd = policyDropdowns[i]
+            if dd and dd.GenerateMenu then
+                pcall(dd.GenerateMenu, dd)
+            end
+        end
         RefreshWatchlist()
         RefreshLearningInfo()
     end)

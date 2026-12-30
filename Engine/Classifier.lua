@@ -326,25 +326,95 @@ local function ExtractGuildVibe(lower)
     return vibes
 end
 
-local function ExtractSummonSub(lower, senderClass)
+local function ExtractSummonSub(lower, senderClass, primaryCat, isLFM)
     local isSummon = string_find(lower, "summ") ~= nil or string_find(lower, "%f[%w]taxi%f[%W]") ~= nil
         or string_find(lower, "%f[%w]clickers?%f[%W]") ~= nil or string_find(lower, "%f[%w]wuber%f[%W]") ~= nil
         or string_find(lower, "beschwor") ~= nil or string_find(lower, "invoc") ~= nil
         or string_find(lower, "сумм", 1, true) ~= nil or string_find(lower, "призыв", 1, true) ~= nil
         or string_find(lower, "소환", 1, true) ~= nil or string_find(lower, "拉人", 1, true) ~= nil
         or string_find(lower, "飞机", 1, true) ~= nil or string_find(lower, "飛機", 1, true) ~= nil
+
     local isPortal = string_find(lower, "%f[%w]ports?%f[%W]") ~= nil or string_find(lower, "%f[%w]portals?%f[%W]") ~= nil
         or string_find(lower, "%f[%w]portail") ~= nil or string_find(lower, "%f[%w]portale") ~= nil
-        or string_find(lower, "%f[%w]water%f[%W]") ~= nil or string_find(lower, "%f[%w]food%f[%W]") ~= nil
         or string_find(lower, "%f[%w]teleport%f[%W]") ~= nil
         or string_find(lower, "портал", 1, true) ~= nil or string_find(lower, "порт ", 1, true) ~= nil
         or string_find(lower, "포탈", 1, true) ~= nil or string_find(lower, "开门", 1, true) ~= nil
         or string_find(lower, "開門", 1, true) ~= nil or string_find(lower, "传送门", 1, true) ~= nil
-    if not isSummon and not isPortal then
+
+    -- Guard out elemental/alchemy reagent items ("Essence of Water", "Elemental Water", etc.)
+    local isWaterReagent = string_find(lower, "essence%s+of%s+water") ~= nil
+        or string_find(lower, "elemental%s+water") ~= nil
+        or string_find(lower, "globe%s+of%s+water") ~= nil
+
+    local hasWaterWord = (not isWaterReagent) and (
+        string_find(lower, "%f[%w]water%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]drinks?%f[%W]") ~= nil
+        or string_find(lower, "вода", 1, true) ~= nil
+        or string_find(lower, "물", 1, true) ~= nil
+        or string_find(lower, "大水", 1, true) ~= nil
+    )
+    local hasFoodWord = string_find(lower, "%f[%w]food%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]bread%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]biscuits?%f[%W]") ~= nil
+        or string_find(lower, "%f[%w]muffins?%f[%W]") ~= nil
+        or string_find(lower, "еда", 1, true) ~= nil
+        or string_find(lower, "빵", 1, true) ~= nil
+        or string_find(lower, "面包", 1, true) ~= nil
+        or string_find(lower, "麵包", 1, true) ~= nil
+    local hasMageWord = string_find(lower, "%f[%w]mages?%f[%W]") ~= nil
+    local hasMageCue = (senderClass == "MAGE")
+        or isPortal
+        or hasMageWord
+        or string_find(lower, "conjure") ~= nil
+        or string_find(lower, "crystal%s+water") ~= nil
+        or string_find(lower, "sparkling%s+water") ~= nil
+        or string_find(lower, "mineral%s+water") ~= nil
+        or string_find(lower, "sweet%s+roll") ~= nil
+        or string_find(lower, "cinnamon%s+roll") ~= nil
+        or string_find(lower, "refreshment") ~= nil
+        or string_find(lower, "wubereats") ~= nil
+        or string_find(lower, "lvl%s*%d+%s*water") ~= nil
+        or string_find(lower, "level%s*%d+%s*water") ~= nil
+        or string_find(lower, "free%s+water") ~= nil
+        or string_find(lower, "free%s+food") ~= nil
+
+    local isFoodWater = (hasWaterWord and hasFoodWord)
+        or ((hasWaterWord or hasFoodWord) and hasMageCue)
+        or (string_find(lower, "conjure") ~= nil and not isWaterReagent)
+
+    -- Other Mage services: Mage boosts / 1-pull AoE carries / Arcane Intellect / general Mage services
+    -- Explicitly exclude profession ads, guild ads, and normal group LFM
+    local isNonMageDomain = (primaryCat == "enchanting" or primaryCat == "crafting"
+        or primaryCat == "lockboxes" or primaryCat == "guilds")
+    local hasBoostWord = string_find(lower, "%f[%w]boost") ~= nil
+        or string_find(lower, "%f[%w]carr[yi]") ~= nil
+        or string_find(lower, "1[%-%s]?pull") ~= nil
+        or string_find(lower, "one[%-%s]?pull") ~= nil
+        or string_find(lower, "aoe%s+farm") ~= nil
+        or string_find(lower, "power%s*level") ~= nil
+    local isMageBoost = (not isNonMageDomain) and (not isLFM) and hasBoostWord and (
+        senderClass == "MAGE"
+        or hasMageWord
+        or string_find(lower, "1[%-%s]?pull") ~= nil
+        or string_find(lower, "one[%-%s]?pull") ~= nil
+        or string_find(lower, "aoe%s+boost") ~= nil
+        or string_find(lower, "aoe%s+carry") ~= nil
+    )
+    local isMageOther = isMageBoost
+        or ((not isNonMageDomain) and (not isLFM) and (
+            string_find(lower, "mage%s+service") ~= nil
+            or string_find(lower, "mage%s+lfw") ~= nil
+            or string_find(lower, "arcane%s+intellect") ~= nil
+            or string_find(lower, "arcane%s+brilliance") ~= nil
+            or string_find(lower, "wubereats") ~= nil
+        ))
+
+    local isMageService = (not isNonMageDomain) and (isPortal or isFoodWater or isMageOther)
+    if primaryCat == "summons" and not isSummon and not isMageService then
         if senderClass == "WARLOCK" then isSummon = true
-        elseif senderClass == "MAGE" then isPortal = true end
+        elseif senderClass == "MAGE" then isMageService = true end
     end
-    return isSummon, isPortal
+    return isSummon, isPortal, isFoodWater, isMageOther, isMageBoost, isMageService
 end
 
 local function ExtractBuffSub(lower)
@@ -824,8 +894,38 @@ function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass, 
     end
     local roles = ExtractRoles(analysis.lower)
     local guildVibes = ExtractGuildVibe(analysis.lower)
-    local isSummon, isPortal = ExtractSummonSub(analysis.lower, analysis.senderClass)
+    local isSummon, isPortal, isFoodWater, isMageOther, isMageBoost, isMageService =
+        ExtractSummonSub(analysis.lower, analysis.senderClass, primaryCat, analysis.isLFM)
     local isWBuff, isLayer = ExtractBuffSub(analysis.lower)
+
+    -- Route clear Mage services (food/water, portals, mage boosts, buffs) into the
+    -- Summons & Mage Services category so they always appear on the Mage tab
+    -- rather than leaking into Trade, Dungeons, or Other.
+    if isMageService and not analysis.isLFM and #analysis.lootRules == 0
+        and (primaryCat == "trade" or primaryCat == "dungeons" or primaryCat == "services" or primaryCat == "other")
+        and (isAd or isPortal or isFoodWater or isMageOther or (scores.summons or 0) >= 0.45) then
+        matched.summons = math_max(scores.summons or 0, 0.72)
+        local hasSummonInList = false
+        for i = #matchedList, 1, -1 do
+            if matchedList[i] == "summons" then
+                hasSummonInList = true
+            elseif matchedList[i] == "trade" or matchedList[i] == "other"
+                or (isMageOther and (matchedList[i] == "dungeons" or matchedList[i] == "services")) then
+                table.remove(matchedList, i)
+            end
+        end
+        matched.trade = nil
+        matched.other = nil
+        if isMageOther then
+            matched.dungeons = nil
+            matched.services = nil
+        end
+        if not hasSummonInList then
+            table_insert(matchedList, "summons")
+        end
+        primaryCat = "summons"
+        primaryScore = matched.summons
+    end
 
     -- Compute dungeon / battleground level span for "Near My Level" filter
     local minLvl, maxLvl = nil, nil
@@ -883,6 +983,10 @@ function Classifier.Classify(rawText, sender, channelBase, guid, overrideClass, 
         guildVibes = guildVibes,
         isSummon = isSummon,
         isPortal = isPortal,
+        isFoodWater = isFoodWater,
+        isMageOther = isMageOther,
+        isMageBoost = isMageBoost,
+        isMageService = isMageService,
         isWBuff = isWBuff,
         isLayer = isLayer,
         hasHR = hasHR,
@@ -905,7 +1009,7 @@ local function Clamp(v, lo, hi)
     return v
 end
 
-function Classifier.ApplyFeedback(entry, targetCatId)
+function Classifier.ApplyFeedback(entry, targetCatId, targetBoardGroup)
     if not entry or not entry.result or not QB.db then return end
     QB.db.userWeights = QB.db.userWeights or {}
 
@@ -918,8 +1022,8 @@ function Classifier.ApplyFeedback(entry, targetCatId)
         local umap = QB.db.userWeights[catId]
         for i = 1, #feats do
             local f = feats[i]
-            -- Focus learning on meaningful words & bigrams (skip noisy char-grams & universal flags)
-            if f:sub(1, 1) ~= "#" and #f >= 2 then
+            -- Focus learning on meaningful words & bigrams (skip char-grams & universal __ structural flags)
+            if f:sub(1, 1) ~= "#" and f:sub(1, 2) ~= "__" and #f >= 2 then
                 local cur = umap[f] or 0
                 umap[f] = Clamp(cur + delta, -WEIGHT_CLAMP, WEIGHT_CLAMP)
             end
@@ -933,7 +1037,7 @@ function Classifier.ApplyFeedback(entry, targetCatId)
         updateCat(targetCatId, LEARN_RATE)
     end
 
-    -- Re-classify entry immediately with updated weights & pin target category
+    -- Re-classify entry immediately with updated weights & pin target category / board tab
     local newRes = Classifier.Classify(
         entry.rawText,
         entry.sender,
@@ -949,6 +1053,16 @@ function Classifier.ApplyFeedback(entry, targetCatId)
             if newRes.matchedList[i] == targetCatId then present = true; break end
         end
         if not present then table_insert(newRes.matchedList, targetCatId) end
+    end
+    if targetBoardGroup == "summons" then
+        newRes.isSummon = true
+        newRes.isMageService = false
+    elseif targetBoardGroup == "mage" then
+        newRes.isMageService = true
+        newRes.isSummon = false
+    elseif targetBoardGroup then
+        newRes.isSummon = false
+        newRes.isMageService = false
     end
     entry.result = newRes
     entry.primary = newRes.primary

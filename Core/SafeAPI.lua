@@ -2,7 +2,7 @@ local ADDON_NAME, QB = ...
 _G.QuietBoard = QB
 
 QB.ADDON_NAME = ADDON_NAME
-QB.VERSION = "1.3.2"
+QB.VERSION = "1.4.0"
 
 -- Native WoW Keybindings UI localization globals (used by Bindings.xml)
 _G.BINDING_HEADER_QUIETBOARD = "QuietBoard"
@@ -502,7 +502,7 @@ end
 ---------------------------------------------------------------------------
 
 QB.DEFAULTS = {
-    version = 2,
+    version = 3,
     paused = false,
     dedupeCooldown = 600,          -- 10 minutes
     semanticThreshold = 0.86,      -- 24d embedding cosine similarity threshold
@@ -521,19 +521,13 @@ QB.DEFAULTS = {
         YELL = true,
         SAY = false,               -- off by default so local RP/chat stays untouched
     },
-    -- Per-category chat policies: "DEDUPE" | "BOARD_ONLY" | "ALWAYS_SHOW"
+    -- Per-tab chat policies: "DEDUPE" | "BOARD_ONLY" | "ALWAYS_SHOW" (Other never uses BOARD_ONLY)
     policies = {
-        raids       = "DEDUPE",
-        dungeons    = "DEDUPE",
-        pvp         = "DEDUPE",
-        services    = "DEDUPE",
-        summons     = "DEDUPE",
-        enchanting  = "DEDUPE",
-        lockboxes   = "DEDUPE",
-        crafting    = "DEDUPE",
-        guilds      = "DEDUPE",
-        buffs       = "ALWAYS_SHOW",
         trade       = "DEDUPE",
+        summons     = "DEDUPE",
+        mage        = "DEDUPE",
+        professions = "DEDUPE",
+        guilds      = "DEDUPE",
         other       = "DEDUPE",
     },
     favorites = {},
@@ -574,10 +568,32 @@ function SafeAPI.InitDB()
         _G.QuietBoardDB = {}
     end
     local prevVer = tonumber(_G.QuietBoardDB.version) or 0
+    -- Snapshot legacy policy values BEFORE CopyDefaults mutates the table in-place
+    local prevPol = type(_G.QuietBoardDB.policies) == "table" and _G.QuietBoardDB.policies or nil
+    local oldHasMage = prevPol and prevPol.mage ~= nil or false
+    local oldHasProf = prevPol and prevPol.professions ~= nil or false
+    local oldSummons = prevPol and prevPol.summons or nil
+    local oldProf = prevPol and (prevPol.enchanting or prevPol.crafting or prevPol.lockboxes) or nil
+
     QB.db = CopyDefaults(_G.QuietBoardDB, QB.DEFAULTS)
     if prevVer > 0 and prevVer < 2 then
         QB.db.exemptGuild = false
-        QB.db.version = 2
     end
+    if prevVer > 0 and prevVer < 3 then
+        local pol = QB.db.policies
+        if not oldHasMage and oldSummons ~= nil then
+            pol.mage = oldSummons
+        end
+        if not oldHasProf and oldProf ~= nil then
+            pol.professions = oldProf
+        end
+        for _, legacy in ipairs({ "raids", "dungeons", "pvp", "services", "enchanting", "lockboxes", "crafting", "buffs" }) do
+            pol[legacy] = nil
+        end
+    end
+    if QB.db.policies and QB.db.policies.other == "BOARD_ONLY" then
+        QB.db.policies.other = "DEDUPE"
+    end
+    QB.db.version = 3
     return QB.db
 end

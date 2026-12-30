@@ -13,7 +13,7 @@ Data.CATEGORIES = {
     { id = "dungeons",   label = "Dungeons",            short = "Dungeons",  color = { 0.40, 0.78, 1.00 } },
     { id = "pvp",        label = "PvP & Battlegrounds", short = "PvP / BG",  color = { 0.95, 0.35, 0.35 } },
     { id = "services",   label = "Tank / Heal Services",short = "Services",  color = { 0.35, 0.92, 0.60 } },
-    { id = "summons",    label = "Summons & Portals",   short = "Summons",   color = { 0.72, 0.52, 1.00 } },
+    { id = "summons",    label = "Summons & Mage Services", short = "Summons", color = { 0.72, 0.52, 1.00 } },
     { id = "enchanting", label = "Enchanting",          short = "Enchants",  color = { 0.95, 0.45, 0.88 } },
     { id = "lockboxes",  label = "Lockboxes",           short = "Lockbox",   color = { 1.00, 0.85, 0.30 } },
     { id = "crafting",   label = "Professions",         short = "Crafting",  color = { 0.85, 0.68, 0.42 } },
@@ -34,14 +34,16 @@ Data.SCORABLE_CATEGORIES = {
 }
 
 -- 7 Native Blizzard Hanging Bottom Tabs (PanelTabButtonTemplate)
+-- Every indexed listing belongs to one of the 6 tabs (Trade, Summons, Mage,
+-- Professions, Guilds, Other) matching the 6 rows in Filters & Options 1-to-1.
 Data.NATIVE_TABS = {
-    { id = "all",      label = "Browse",   title = "Bulletin Board",      categories = nil },
-    { id = "raids",    label = "Raids",    title = "Raids",               categories = { raids = true } },
-    { id = "dungeons", label = "Dungeons", title = "Dungeons",            categories = { dungeons = true } },
-    { id = "pvp",      label = "PvP",      title = "PvP & Battlegrounds", categories = { pvp = true } },
-    { id = "services", label = "Services", title = "Services & Trade",    categories = { services = true, summons = true, enchanting = true, lockboxes = true, crafting = true, buffs = true, trade = true } },
-    { id = "guilds",   label = "Guilds",   title = "Guild Recruitment",   categories = { guilds = true } },
-    { id = "filters",  label = "Filters",  title = "Chat Filters",        isFilters = true },
+    { id = "trade",       label = "Trade",       title = "Trade (WTS / WTB)",        boardGroup = "trade" },
+    { id = "summons",     label = "Summons",     title = "Warlock Summons",          boardGroup = "summons" },
+    { id = "mage",        label = "Mage",        title = "Mage Services",            boardGroup = "mage" },
+    { id = "professions", label = "Professions", title = "Professions & Enchanting", boardGroup = "professions" },
+    { id = "guilds",      label = "Guilds",      title = "Guild Recruitment",        boardGroup = "guilds" },
+    { id = "other",       label = "Other",       title = "Other Listings",           boardGroup = "other" },
+    { id = "filters",     label = "Filters",     title = "Chat Filters",             isFilters = true },
 }
 
 Data.NATIVE_TAB_BY_ID = {}
@@ -49,10 +51,68 @@ for i = 1, #Data.NATIVE_TABS do
     Data.NATIVE_TAB_BY_ID[Data.NATIVE_TABS[i].id] = Data.NATIVE_TABS[i]
 end
 
+-- Canonical 6 Filter Rows (1-to-1 with the 6 Board Tabs, shared by Filters tab,
+-- Options -> AddOns, ChatHook policy resolution, and Move-to-Tab menu).
+Data.FILTER_GROUPS = {
+    { id = "trade",       label = "Trade (WTS / WTB)",         short = "Trade",       allowSilence = true,  feedbackCat = "trade" },
+    { id = "summons",     label = "Summons (Warlock)",         short = "Summons",     allowSilence = true,  feedbackCat = "summons" },
+    { id = "mage",        label = "Mage (Portals & Food)",     short = "Mage",        allowSilence = true,  feedbackCat = "summons" },
+    { id = "professions", label = "Professions & Enchanting",  short = "Professions", allowSilence = true,  feedbackCat = "crafting" },
+    { id = "guilds",      label = "Guild Recruitment",         short = "Guilds",      allowSilence = true,  feedbackCat = "guilds" },
+    { id = "other",       label = "Other (LFM, Buffs & Chat)", short = "Other",       allowSilence = false, feedbackCat = "other" },
+}
+
+Data.FILTER_GROUP_BY_ID = {}
+for i = 1, #Data.FILTER_GROUPS do
+    Data.FILTER_GROUP_BY_ID[Data.FILTER_GROUPS[i].id] = Data.FILTER_GROUPS[i]
+end
+
+function Data.ResolveBoardGroup(result)
+    if not result then return "other" end
+    local p = result.primary
+    if p == "trade" then
+        return "trade"
+    elseif p == "summons" then
+        if result.isMageService and not result.isSummon then
+            return "mage"
+        elseif result.isSummon then
+            return "summons"
+        elseif result.isMageService then
+            return "mage"
+        end
+        return "summons"
+    elseif p == "enchanting" or p == "crafting" or p == "lockboxes" then
+        return "professions"
+    elseif p == "guilds" then
+        return "guilds"
+    end
+    return "other"
+end
+
+function Data.MatchesBoardGroup(result, boardGroup)
+    if not boardGroup then return true end
+    if not result then return boardGroup == "other" end
+    local primaryGroup = Data.ResolveBoardGroup(result)
+    if primaryGroup == boardGroup then
+        return true
+    end
+    -- Rare hybrid summon + mage portal/food ad appears on both Summons and Mage tabs
+    if result.primary == "summons" then
+        if boardGroup == "summons" and result.isSummon then return true end
+        if boardGroup == "mage" and result.isMageService then return true end
+    end
+    return false
+end
+
 Data.POLICY_OPTIONS = {
     { id = "ALWAYS_SHOW", label = "Always Show" },
     { id = "DEDUPE",      label = "Quiet (Show Once)" },
     { id = "BOARD_ONLY",  label = "Silence (Hide in Chat)" },
+}
+
+Data.POLICY_OPTIONS_NO_SILENCE = {
+    { id = "ALWAYS_SHOW", label = "Always Show" },
+    { id = "DEDUPE",      label = "Quiet (Show Once)" },
 }
 
 ---------------------------------------------------------------------------
@@ -300,78 +360,4 @@ Data.LOCATIONS = {
     { id = "silverpine",   label = "Silverpine",     aliases = { "silverpine", "sepulcher", "серебряный бор", "은빛소나무", "银松森林" } },
     { id = "thousand_needles", label = "1k Needles", aliases = { "thousand needles", "shimmering flats", "тысяча игл", "버섯구름", "千针石林" } },
     { id = "stonetalon",   label = "Stonetalon",     aliases = { "stonetalon", "когтистые горы", "돌발톱", "石爪山脉" } },
-}
-
----------------------------------------------------------------------------
--- Contextual Sub-Filter Chips per Category
----------------------------------------------------------------------------
-
-Data.SUBFILTERS = {
-    all = {
-        { id = "offer",    label = "Offering" },
-        { id = "seek",     label = "Seeking" },
-        { id = "fav",      label = "Favorites ★" },
-    },
-    raids = {
-        { id = "raid_barrow_deeps", label = "Barrow Deeps", group = "raid" },
-        { id = "raid_onyxia",       label = "Onyxia",       group = "raid" },
-        { id = "raid_hyjal_summit", label = "Hyjal Summit", group = "raid" },
-        { id = "need_tank",         label = "Need Tank" },
-        { id = "need_heal",         label = "Need Heal" },
-        { id = "hide_hr",           label = "Hide HR" },
-        { id = "hide_saved",        label = "Hide Saved" },
-    },
-    dungeons = {
-        { id = "near_level", label = "Near My Level" },
-        { id = "need_tank",  label = "Need Tank" },
-        { id = "need_heal",  label = "Need Heal" },
-        { id = "hide_paid",  label = "Hide Paid" },
-    },
-    pvp = {
-        { id = "bg_wsg",    label = "Warsong Gulch" },
-        { id = "bg_ab",     label = "Arathi Basin" },
-        { id = "bg_di",     label = "Darkspear Islands" },
-        { id = "bg_av",     label = "Alterac Valley" },
-        { id = "bg_wpvp",   label = "World PvP" },
-        { id = "need_heal", label = "Need Heal" },
-    },
-    services = {
-        { id = "offer",     label = "Offering" },
-        { id = "seek",      label = "Seeking" },
-        { id = "svc_tank",  label = "Tank" },
-        { id = "svc_heal",  label = "Healer" },
-    },
-    summons = {
-        { id = "sub_summon", label = "Summons" },
-        { id = "sub_portal", label = "Portals / Food" },
-        { id = "offer",      label = "Offering" },
-        { id = "seek",       label = "Seeking" },
-    },
-    enchanting = {
-        { id = "offer", label = "Offering" },
-        { id = "seek",  label = "Seeking" },
-    },
-    lockboxes = {
-        { id = "offer", label = "Offering" },
-        { id = "seek",  label = "Seeking" },
-    },
-    crafting = {
-        { id = "offer", label = "Offering" },
-        { id = "seek",  label = "Seeking" },
-    },
-    guilds = {
-        { id = "vibe_casual",   label = "Casual / Leveling" },
-        { id = "vibe_semihc",   label = "Semi-HC" },
-        { id = "vibe_hardcore", label = "Hardcore" },
-        { id = "vibe_pvp",      label = "PvP" },
-    },
-    buffs = {
-        { id = "sub_wbuff", label = "World Buffs" },
-        { id = "sub_layer", label = "Layers" },
-    },
-    trade = {
-        { id = "offer", label = "WTS" },
-        { id = "seek",  label = "WTB" },
-    },
-    other = {},
 }
